@@ -1,4 +1,4 @@
-// 3steps 2gether, drawn with p5.js.
+// 3stops 2gether, drawn with p5.js.
 //
 // Uses rules.js (BusRules: seats, stops, actions), texts.js (BusTexts: every
 // word), dreamcore-assets.js (DreamAssets: the filter and the jumps) and

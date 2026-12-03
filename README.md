@@ -1,4 +1,4 @@
-# 3steps 2gether
+# 3stops 2gether
 
 A bus ride shared with strangers.
 
@@ -10,7 +10,7 @@ You wait at a bus stop and get your travel licence, which gives you one action f
 
 Made for the course *Creative Coding & Future Web* (Master Media Design, HEAD–Genève, MD1 2026–27). The brief was ambient co-presence on the web: being on the same site at the same time and noticing each other, without the usual chats, clicks and likes.
 
-A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3steps 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your one small action can meet theirs.
+A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3stops 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your one small action can meet theirs.
 
 ## How to play
 
