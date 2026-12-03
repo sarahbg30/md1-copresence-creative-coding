@@ -728,7 +728,7 @@ function draw() {
   }
   lastMillis = now;
 
-  if (atStop()) { drawStop(now, t); return; }
+  if (atStop()) { drawStop(now, t); drawButtons(now); return; }
 
   drawRoad(now);
   drawSky(now);
@@ -746,6 +746,7 @@ function draw() {
   pop();
   drawRoute(now, t);   // the bus's way, above it: stops passed filled in
   drawChecklist(now);
+  drawCard(drawingContext, now, t);   // when you open your pass
   drawButtons(now);
 }
 
@@ -977,10 +978,28 @@ function cardPrintPicture() {
   g.fillText(words.photo, 345, 655);
   return cardPrint = DreamAssets.filterCanvas(c, 1, true);
 }
+// The pass also opens with its button (top left), at the stop and on the
+// bus, and closes when you press it again.
+let passOpen = false, passOpenedAt = -1e9;
+function passButton() {
+  const size = checklistSize();
+  const label = texts().pass;
+  textFont(FONT);
+  textStyle(BOLD);
+  textSize(size);
+  const next = checklistShown() ? checklistButton() : null;   // to the right of the checklist
+  const x = next ? next.x + next.w + 1.5 * PCT : checklistLeft();
+  return { id: "pass", x, y: 1.5 * PCT, w: textWidth(label) + 4.8 * PCT, h: size + 1 * PCT, label, size, enabled: true, tilt: 1,
+    do: () => { passOpen = !passOpen; passOpenedAt = millis(); } };
+}
+
 function drawCard(ctx, now, t) {
+  if (!cardPic.frames.length) return;
   const left = ride.nextStopAt - t;
-  if (left > CARD_TIME || !cardPic.frames.length) return;
-  const shown = (CARD_TIME - left) / SPEED;          // ms since it came out
+  const before = atStop() && left <= CARD_TIME ? (CARD_TIME - left) / SPEED : -1;   // ms since it came out by itself
+  const opened = passOpen ? now - passOpenedAt : -1;                                 // ms since you opened it
+  const shown = Math.max(before, opened);
+  if (shown < 0) return;
   const a = easeInOut(Math.min(1, shown / CARD_FADE));
   const w = Math.min(width * 0.62, height * 0.75 * cardPic.w / cardPic.h), h = w * cardPic.h / cardPic.w;
   const x = (width - w) / 2, y = (height - h) / 2 + 20 * (1 - a);   // comes up a little
@@ -1397,8 +1416,8 @@ function drawChecklist(now) {
 
 // --- Buttons ---------------------------------------------------------------------
 // Drawn in the view, in the hand-drawn style of the bus: wobbly corners,
-// grey outline. The action button under your window, the checklist in the
-// top left corner; on touch screens, walking buttons at either end.
+// grey outline. The action button under your window, the checklist and your
+// pass in the top left corner; on touch screens, walking buttons at either end.
 let buttons = [];
 let pressed = null, pressedAt = -1e9;
 const PCT = VIEW_W / 100;   // 1% of the view's width
@@ -1415,7 +1434,8 @@ function drawButtons(now) {
   if (ride.over || doable(now).length)
     buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: 0.745 * VIEW_H, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
   if (checklistShown()) buttons.push(checklistButton());
-  if (touch) {
+  buttons.push(passButton());
+  if (touch && me.where === "bus") {
     const side = 5.5 * PCT, y = 0.725 * VIEW_H;
     buttons.push({ id: "front", x: 3 * PCT, y, w: side, h: side, label: "‹", size: 4 * PCT, enabled: true, tilt: -3, do: () => walk(-1) });
     buttons.push({ id: "back", x: VIEW_W - 3 * PCT - side, y, w: side, h: side, label: "›", size: 4 * PCT, enabled: true, tilt: 2, do: () => walk(+1) });

@@ -4,7 +4,8 @@
 //
 // actions: what someone does, after their name ({who} is their neighbour).
 // yours: the same said to you, on your checklist and your pass.
-// doIt: the action button; checklist: the title of your list of things to do.
+// doIt: the action button; checklist: the button with your list of things to do;
+// pass: the button that shows your bus pass.
 // mixes: one line for every pair of actions, {A} and {B} as in rules.js.
 // stops: the four stops on the route; every one is just "the bus stop".
 // names: the riders' names (rules.js takes the list from the English ones).
@@ -23,7 +24,7 @@
     name: "English",
     actions: zip(ORDER, ["burps", "does the 67 with {who}", "blows bubbles at a bird"]),
     yours: zip(ORDER, ["burp", "do the 67", "blow bubbles"]),
-    doIt: "do something", checklist: "THINGS TO DO",
+    doIt: "do something", checklist: "THINGS TO DO", pass: "bus pass",
     nobody: "nobody",
     mixes: zip(MIXES, [
       "{A} and {B} burp at the same time, then look out of the window",
@@ -55,7 +56,7 @@
     name: "Français",
     actions: zip(ORDER, ["rote", "fait le 67 avec {who}", "fait des bulles pour un oiseau"]),
     yours: zip(ORDER, ["roter", "faire le 67", "faire des bulles"]),
-    doIt: "faire quelque chose", checklist: "À FAIRE",
+    doIt: "faire quelque chose", checklist: "À FAIRE", pass: "pass de bus",
     nobody: "personne",
     mixes: zip(MIXES, [
       "{A} et {B} rotent en même temps, puis regardent par la fenêtre",
@@ -87,7 +88,7 @@
     name: "Español",
     actions: zip(ORDER, ["eructa", "hace el 67 con {who}", "hace pompas para un pájaro"]),
     yours: zip(ORDER, ["eructar", "hacer el 67", "hacer pompas"]),
-    doIt: "hacer algo", checklist: "POR HACER",
+    doIt: "hacer algo", checklist: "POR HACER", pass: "pase de bus",
     nobody: "nadie",
     mixes: zip(MIXES, [
       "{A} y {B} eructan a la vez y luego miran por la ventana",
@@ -119,7 +120,7 @@
     name: "Deutsch",
     actions: zip(ORDER, ["rülpst", "macht die 67 mit {who}", "pustet Seifenblasen für einen Vogel"]),
     yours: zip(ORDER, ["rülpsen", "die 67 machen", "Seifenblasen pusten"]),
-    doIt: "etwas tun", checklist: "ZU TUN",
+    doIt: "etwas tun", checklist: "ZU TUN", pass: "Buspass",
     nobody: "niemandem",
     mixes: zip(MIXES, [
       "{A} und {B} rülpsen gleichzeitig und schauen dann aus dem Fenster",
@@ -151,7 +152,7 @@
     name: "Čeština",
     actions: zip(ORDER, ["si říhne", "dělá 67 s {who}", "fouká bubliny na ptáka"]),
     yours: zip(ORDER, ["říhnout si", "udělat 67", "foukat bubliny"]),
-    doIt: "udělat něco", checklist: "ÚKOLY",
+    doIt: "udělat něco", checklist: "ÚKOLY", pass: "průkazka",
     nobody: "nikoho",
     mixes: zip(MIXES, [
       "{A} a {B} si říhnou ve stejnou chvíli a pak se dívají z okna",
@@ -183,7 +184,7 @@
     name: "हिन्दी",
     actions: zip(ORDER, ["डकार ले रहे हैं", "{who} के साथ 67 कर रहे हैं", "चिड़िया के लिए बुलबुले उड़ा रहे हैं"]),
     yours: zip(ORDER, ["डकार लो", "67 करो", "बुलबुले उड़ाओ"]),
-    doIt: "कुछ करो", checklist: "करने के काम",
+    doIt: "कुछ करो", checklist: "करने के काम", pass: "बस पास",
     nobody: "किसी",
     mixes: zip(MIXES, [
       "{A} और {B} एक साथ डकार लेते हैं, फिर खिड़की से बाहर देखने लगते हैं",
@@ -215,7 +216,7 @@
     name: "Lebnēni",
     actions: zip(ORDER, ["tjasha2", "3am ya3mel el 67 ma3 {who}", "3am ynaffekh fa2a3at la 3asfoura"]),
     yours: zip(ORDER, ["tjasha2", "3mol el 67", "naffekh fa2a3at"]),
-    doIt: "3mol shi", checklist: "LEZEM TA3MOL",
+    doIt: "3mol shi", checklist: "LEZEM TA3MOL", pass: "kart el bus",
     nobody: "wala 7ada",
     mixes: zip(MIXES, [
       "{A} w {B} tjasha2o bi nafs el wa2t, w ba3den talla3o men el shebbek",
