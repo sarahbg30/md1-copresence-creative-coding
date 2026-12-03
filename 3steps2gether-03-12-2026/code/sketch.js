@@ -1334,21 +1334,39 @@ function drawRoute(now, t) {
 }
 
 // --- The checklist ---------------------------------------------------------------
-// In the top left corner while you ride: the three things to do, in a
-// hand-drawn note like the buttons. Each one gets a tick when you've done it.
+// While you ride, a button in the top left corner ("things to do 1/3").
+// Pressing it opens the list under it, in a hand-drawn note like the
+// buttons, and pressing it again closes it. Each thing gets a tick when
+// you've done it.
+let checklistOpen = false;
+const checklistShown = () => me.where === "bus" || ride.over;
+const checklistLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
+const checklistSize = () => (touchScreen() ? 2.6 : 2) * PCT;
+function checklistButton() {
+  const size = checklistSize();
+  const label = `${texts().checklist} ${me.done.length}/${R.ORDER.length}`;
+  textFont(FONT);
+  textStyle(BOLD);
+  textSize(size);
+  const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
+  return { id: "checklist", x: checklistLeft(), y: 1.5 * PCT, w, h, label, size, enabled: true, tilt: -1.5,
+    do: () => { checklistOpen = !checklistOpen; } };
+}
+
 function drawChecklist(now) {
-  if (me.where !== "bus" && !ride.over) return;
-  const size = (touchScreen() ? 2.6 : 2) * PCT, gap = size * 1.45;
+  if (!checklistShown() || !checklistOpen) return;
+  const size = checklistSize(), gap = size * 1.45;
+  const under = checklistButton();
   const things = R.ORDER.map(a => ({ text: R.yourAction(a, lang()), done: me.done.includes(a) }));
   push();
   toView();
   textFont(FONT);
   textStyle(BOLD);
   textSize(size);
-  const w = Math.max(textWidth(texts().checklist), ...things.map(t => textWidth(t.text) + size * 1.6)) + 3 * PCT;
-  const h = gap * (things.length + 1) + 1.6 * PCT;
-  translate(Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT), 1.5 * PCT);
-  rotate(radians(-1.5));
+  const w = Math.max(...things.map(t => textWidth(t.text) + size * 1.6)) + 3 * PCT;
+  const h = gap * things.length + 1.6 * PCT;
+  translate(checklistLeft(), under.y + under.h + 1.2 * PCT);
+  rotate(radians(1));
   stroke(INK);
   strokeWeight(0.35 * PCT);
   fill(PAPER);
@@ -1356,8 +1374,7 @@ function drawChecklist(now) {
   noStroke();
   fill(BLUE);
   textAlign(LEFT, CENTER);
-  let y = 0.8 * PCT + gap / 2;
-  text(texts().checklist, 1.5 * PCT, y);
+  let y = 0.8 * PCT - gap / 2;
   for (const t of things) {
     y += gap;
     const box = size * 0.8, bx = 1.5 * PCT;
@@ -1380,8 +1397,8 @@ function drawChecklist(now) {
 
 // --- Buttons ---------------------------------------------------------------------
 // Drawn in the view, in the hand-drawn style of the bus: wobbly corners,
-// grey outline. The action button under your window; on touch screens,
-// walking buttons at either end.
+// grey outline. The action button under your window, the checklist in the
+// top left corner; on touch screens, walking buttons at either end.
 let buttons = [];
 let pressed = null, pressedAt = -1e9;
 const PCT = VIEW_W / 100;   // 1% of the view's width
@@ -1397,6 +1414,7 @@ function drawButtons(now) {
   buttons = [];
   if (ride.over || doable(now).length)
     buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: 0.745 * VIEW_H, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
+  if (checklistShown()) buttons.push(checklistButton());
   if (touch) {
     const side = 5.5 * PCT, y = 0.725 * VIEW_H;
     buttons.push({ id: "front", x: 3 * PCT, y, w: side, h: side, label: "‹", size: 4 * PCT, enabled: true, tilt: -3, do: () => walk(-1) });
