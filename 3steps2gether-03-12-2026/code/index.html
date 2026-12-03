@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3stops 2gether</title>
+<!-- Added to the home screen of an iPhone or iPad, it opens on its own, with no Safari bars. -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="3stops 2gether">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap">
+<style>
+  /* "Gaegu FR": Gaegu, with the accented letters it doesn't have (é, à, ç, ô,
+     č, ř, ē…) taken from Patrick Hand, a close handwritten font, and Hindi's
+     Devanagari from Kalam, a handwritten font too. */
+  @font-face { font-family: "Gaegu FR"; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/s/gaegu/v23/TuGfUVB6Up9NU5ZMq9kRystl.woff2) format("woff2"); unicode-range: U+0000-00BF, U+2000-206F, U+20AC; }
+  @font-face { font-family: "Gaegu FR"; font-weight: 700; font-display: swap; src: url(https://fonts.gstatic.com/s/gaegu/v23/TuGSUVB6Up9NU573jsw86MZPBV0w.woff2) format("woff2"); unicode-range: U+0000-00BF, U+2000-206F, U+20AC; }
+  @font-face { font-family: "Gaegu FR"; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/s/patrickhand/v25/LDI1apSQOAYtSuYWp8ZhfYe8XsLLubg58w.woff2) format("woff2"); unicode-range: U+00C0-00FF, U+0152-0153; }
+  @font-face { font-family: "Gaegu FR"; font-weight: 700; font-display: swap; src: url(https://fonts.gstatic.com/s/patrickhand/v25/LDI1apSQOAYtSuYWp8ZhfYe8XsLLubg58w.woff2) format("woff2"); unicode-range: U+00C0-00FF, U+0152-0153; }
+  @font-face { font-family: "Gaegu FR"; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/s/patrickhand/v25/LDI1apSQOAYtSuYWp8ZhfYe8UMLLubg58xGL.woff2) format("woff2"); unicode-range: U+0100-0151, U+0154-024F; }
+  @font-face { font-family: "Gaegu FR"; font-weight: 700; font-display: swap; src: url(https://fonts.gstatic.com/s/patrickhand/v25/LDI1apSQOAYtSuYWp8ZhfYe8UMLLubg58xGL.woff2) format("woff2"); unicode-range: U+0100-0151, U+0154-024F; }
+  @font-face { font-family: "Gaegu FR"; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/s/kalam/v18/YA9dr0Wd4kDdMthQOCfhsCkAj7g.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF9, U+A830-A839, U+A8E0-A8FF; }
+  @font-face { font-family: "Gaegu FR"; font-weight: 700; font-display: swap; src: url(https://fonts.gstatic.com/s/kalam/v18/YA9Qr0Wd4kDdMtDqHTLNkiQqtbGstvY.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF9, U+A830-A839, U+A8E0-A8FF; }
+  /* The colours, the same as at the top of sketch.js. */
+  :root { --sky-blue: #87a4ad; --ink: #676b6e; --paper: #f6ecf0; --blue: #4f6ff0; --night: #16213a; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky-blue); }
+  /* The hand-drawn box of every button, like the ones the game draws: paper,
+     a grey outline, wobbly corners. */
+  .drawn {
+    font: bold 17px "Gaegu FR", sans-serif; color: var(--blue); background: var(--paper);
+    border: 2.5px solid var(--ink); border-radius: 16px 6px 14px 7px; touch-action: manipulation;
+  }
+  /* No scrolling, zooming or text selection while tapping on a phone. */
+  body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; }
+  /* While the game loads: the yellow bird flapping and bobbing in the sky. Its 8
+     frames are stacked and shown one after another by fading them in and out
+     (opacity and transform animations keep playing while the page is busy). */
+  #loading-bird { position: fixed; left: 50%; top: 50%; z-index: 2; pointer-events: none;
+    width: calc(22vmin * 176 / 216); height: 22vmin; margin: -11vmin 0 0 calc(-11vmin * 176 / 216);
+    animation: bob 0.9s ease-in-out infinite alternate; will-change: transform; }
+  #loading-bird span { position: absolute; inset: 0; transform: scaleX(-1); opacity: 0;
+    background: url(../resized-assets/background-assets/yellow-bird.png) no-repeat; background-size: 900% 100%;   /* the strip has 9 frames; the first 8 are used */
+    animation: flap 1s linear infinite; will-change: opacity; }
+  #loading-bird span:first-child { opacity: 1; }   /* a still bird if the animation can't run */
+  @keyframes flap { 0%, 12.4% { opacity: 1; } 12.5%, 100% { opacity: 0; } }
+  @keyframes bob { from { transform: translateY(-2vmin); } to { transform: translateY(2vmin); } }
+  /* The full screen button, top right, drawn like the game's buttons. Only on
+     phones and tablets, and not once the game already fills the screen. */
+  #full {
+    position: fixed; z-index: 10; display: none;
+    top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+    padding: 3px 12px 5px; transform: rotate(2deg);
+  }
+  #full:active { transform: rotate(2deg) scale(0.94); }
+  @media (pointer: coarse) { #full.show { display: block; } }
+  /* On an iPhone, Safari can't go full screen: how to add it to the home screen. */
+  #home-hint {
+    position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center;
+    background: rgba(22, 33, 58, 0.55); padding: 20px;   /* --night, see-through */
+  }
+  #home-hint.show { display: flex; }
+  #home-hint p {
+    max-width: 340px; margin: 0; padding: 16px 20px; text-align: center;
+    font: 20px/1.3 "Gaegu FR", sans-serif; color: var(--night); background: var(--paper);
+    border: 2.5px solid var(--ink); border-radius: 22px 8px 20px 9px; transform: rotate(-1deg);
+  }
+  /* The first screen, choosing a language (its script is below): birds and
+     clouds on #lang's canvas, the language buttons over them. */
+  #lang { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: none; }
+  #lang.open { display: block; }
+  #lang canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #lang button {
+    position: absolute; left: 0; top: 0; pointer-events: auto; visibility: hidden; transform-origin: 50% 0;
+    font-size: clamp(15px, 3.2vmin, 24px); padding: 2px 14px 5px; white-space: nowrap; cursor: pointer;
+  }
+  #lang button:nth-of-type(even) { border-radius: 6px 16px 7px 14px; }
+</style>
+</head>
+<body>
+<div id="loading-bird"></div>
+<div id="lang"></div>
+<button id="full" class="drawn" type="button">full screen</button>
+<div id="home-hint"><p>To play full screen, tap <b>Share</b>, then <b>Add to Home Screen</b>.<br>Then open 3stops 2gether from your home screen.<br><br><small>(tap to close)</small></p></div>
+<script src="texts.js?v=3"></script>
+<script>
+  // The first screen: choosing a language. While the game loads, only the
+  // yellow bird flies (#loading-bird). Once it's ready, the game calls
+  // askLanguage() with its filtered clouds and bird: the clouds drift in
+  // very slowly from the left, and one bird per language flies in from the
+  // right, in alphabetical order, holding its button in its feet. Like
+  // everything in the game it all moves in jumps (DreamAssets.inJumps).
+  // Choosing flies them all off and sets window.LANG, which the game waits
+  // for. ?lang=fr (or any code in texts.js) in the address skips the screen.
+  (() => {
+    // --- Settings ---
+    // Languages by their own name: Čeština, Deutsch, English…
+    const LANGUAGES = Object.entries(BusTexts).sort((a, b) => a[1].name.localeCompare(b[1].name, "en", { sensitivity: "base" }));
+    // Where each language's bird lands (percent of the screen), scattered
+    // rather than in a row, and how big it is.
+    const SPOTS = [[16, 52], [38, 44], [68, 58], [84, 46], [27, 77], [51, 70], [75, 81]];
+    const SIZES = [1.1, 0.8, 1.25, 0.9, 1.35, 0.75, 1];
+    // The clouds, in the order they come in: [drawing, left %, top %, width in vmin].
+    const CLOUDS = [[2, 0, 6, 46], [1, 22, 30, 24], [4, -8, 66, 38], [4, 66, 2, 40], [3, 80, 30, 30], [2, 62, 74, 48]];
+    const BIRD_FRAMES = 8, BIRD_STRIP = 9;   // the strip has 9 frames; the first 8 are used
+
+    // --- What changes ---
+    const box = document.getElementById("lang");
+    const sky = document.createElement("canvas"), g = sky.getContext("2d");
+    box.appendChild(sky);
+    let drawings = null;   // { clouds, bird } from the game, once loaded
+    let shownAt = 0;       // when the screen opened
+    let chosenAt = 0;      // when a language was chosen: everything flies off
+
+    const buttons = LANGUAGES.map(([lang, T]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "drawn";
+      b.textContent = T.name;
+      for (const type of ["touchstart", "mousedown"]) b.addEventListener(type, e => e.stopPropagation());
+      b.addEventListener("click", () => choose(lang));
+      box.appendChild(b);
+      return b;
+    });
+
+    function choose(lang) {
+      const T = BusTexts[lang];
+      window.LANG = lang;
+      document.documentElement.lang = lang === "leb" ? "apc-Latn" : lang;
+      chosenAt = performance.now();
+      if (!drawings) box.remove();
+      document.getElementById("full").textContent = T.full;
+      document.querySelector("#home-hint p").innerHTML = T.hint;
+      document.fonts.load('bold 20px "Gaegu FR"', T.welcome("", "", "", "") + T.nextBus);   // its letters, before the game draws them
+    }
+
+    // --- Drawing, every frame ---
+    const easeOut = p => p <= 0 ? 0 : p >= 1 ? 1 : 1 - (1 - p) ** 3;
+    const lerp = (a, b, p) => a + (b - a) * p;
+    // `p` (0 to 1) of the way, in jumps of `step` ms, `duration` ms in all.
+    const progress = (time, step, duration) => easeOut(DreamAssets.inJumps(time, step) / duration);
+    // A hop up or down, switching every `ms`.
+    const hop = (now, ms) => Math.floor(now / ms) % 2 ? -1 : 1;
+
+    function draw(now) {
+      if (!box.isConnected) return;
+      const W = innerWidth, H = innerHeight, dpr = devicePixelRatio || 1;
+      const vmin = Math.min(W, H) / 100;
+      if (sky.width !== Math.round(W * dpr) || sky.height !== Math.round(H * dpr)) {
+        sky.width = Math.round(W * dpr); sky.height = Math.round(H * dpr);
+      }
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, W, H);
+      const shown = now - shownAt, gone = chosenAt ? now - chosenAt : 0;
+
+      // Clouds: very slowly in from the left, one after another; off to the right.
+      const cloudsGo = chosenAt ? progress(gone, 200, 700) : 0;
+      CLOUDS.forEach(([n, x, y, w], i) => {
+        const s = drawings.clouds[n - 1];
+        if (!s?.frames.length) return;
+        const come = progress(shown - i * 1800, 500, 24000);
+        const cw = w * vmin;
+        const cx = lerp(-cw - 10 * vmin, x / 100 * W, come) + cloudsGo * 1.3 * W + hop(now + n * 700, 1500) * vmin;
+        g.drawImage(DreamAssets.frame(s, now), cx, y / 100 * H, cw, cw * s.h / s.w);
+      });
+
+      // Birds: all off to the left.
+      const bird = drawings.bird;
+      if (bird.frames.length) {
+        const strip = DreamAssets.frame(bird, now), fw = strip.width / BIRD_STRIP, fh = strip.height;
+        const drawBird = (x, y, h, beat) => {
+          const f = Math.floor((now + beat) / 125) % BIRD_FRAMES, w = h * fw / fh;
+          g.save(); g.translate(x, y); g.scale(-1, 1);   // facing left, like in the game
+          g.drawImage(strip, f * fw, 0, fw, fh, -w / 2, -h / 2, w, h);
+          g.restore();
+        };
+        const birdsGo = chosenAt ? progress(gone, 150, 800) : 0;
+        // The loading bird, now filtered, stays in the middle.
+        drawBird(W / 2 - birdsGo * 1.3 * W, 0.5 * H + hop(now, 800) * 0.5 * vmin - birdsGo * 0.15 * H, 22 * vmin, 0);
+        // One bird per language, in from the right one after another.
+        const size = Math.max(54, Math.min(16 * vmin, 130));
+        LANGUAGES.forEach((_, i) => {
+          const [sx, sy] = SPOTS[i], bh = size * SIZES[i];
+          const come = progress(shown - 2000 - i * 1000, 300, 7000);
+          const x = lerp(1.15 * W + i * 30, sx / 100 * W, come) - birdsGo * 1.3 * W;
+          const y = lerp(sy / 100 * H - 0.1 * H, sy / 100 * H, come) - birdsGo * 0.15 * H;
+          drawBird(x, y + hop(now + i * 230, 900) * 0.3 * vmin, bh, i * 290);   // the bird hops, its button stays still
+          const b = buttons[i], tilt = i % 2 ? -2 : 2;   // a fixed slant
+          b.style.transform = `translate(${x}px, ${y + bh * 0.22}px) translate(-50%, 0) rotate(${tilt}deg)`;
+          b.style.visibility = come > 0 ? "visible" : "hidden";
+        });
+      }
+      if (chosenAt && gone > 900) { box.remove(); return; }
+      requestAnimationFrame(draw);
+    }
+
+    // Called by the game (sketch.js start()) once everything has loaded.
+    window.askLanguage = given => {
+      if (drawings || window.LANG) return;
+      drawings = given;
+      shownAt = performance.now();
+      box.classList.add("open");
+      document.getElementById("loading-bird")?.remove();   // it carries on in the canvas
+      requestAnimationFrame(draw);
+    };
+    const asked = new URLSearchParams(location.search).get("lang");
+    if (BusTexts[asked]) choose(asked);
+  })();
+</script>
+<script>
+  // Full screen: iPad, Android and computers can; iPhone Safari can't, so there
+  // the button explains how to add the game to the home screen, where it opens
+  // without Safari's bars. The game grabs every touch on the page (and cancels
+  // it), so these keep their touches to themselves.
+  (() => {
+    const button = document.getElementById("full"), hint = document.getElementById("home-hint");
+    const page = document.documentElement;
+    const goFull = page.requestFullscreen || page.webkitRequestFullscreen;
+    const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+    const standalone = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
+    const update = () => button.classList.toggle("show", !standalone && !isFull());
+    for (const el of [button, hint]) for (const type of ["touchstart", "mousedown"]) el.addEventListener(type, e => e.stopPropagation());
+    button.addEventListener("click", () => {
+      const showHint = () => hint.classList.add("show");
+      if (!goFull) { showHint(); return; }
+      try { goFull.call(page)?.catch?.(showHint); } catch { showHint(); }   // refused: the hint instead
+    });
+    hint.addEventListener("click", () => hint.classList.remove("show"));
+    document.addEventListener("fullscreenchange", update);
+    document.addEventListener("webkitfullscreenchange", update);
+    update();
+  })();
+</script>
+<script>
+  // The 8 frames of the bird, one after another, 8 a second.
+  for (let i = 0; i < 8; i++) {
+    const f = document.createElement("span");
+    f.style.backgroundPosition = `${i / 8 * 100}% 0`;
+    f.style.animationDelay = `${i / 8 - 1}s`;   // frame i shows from i/8 s into each second
+    document.getElementById("loading-bird").appendChild(f);
+  }
+</script>
+<!-- 3stops 2gether, the p5.js bus, on its own: everything it needs is in this folder. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.1/p5.min.js"></script>
+<!-- Bump ?v= on every change, so phones don't keep an old copy. -->
+<script src="rules.js?v=14"></script>
+<script src="../resized-assets/positions.js?v=2"></script>
+<script src="dreamcore-assets.js?v=4"></script>
+<script src="dreamcore-filter.js?v=4"></script>
+<script src="sketch.js?v=121"></script>
+<script type="module" src="live.js?v=5"></script>
+</body>
+</html>
