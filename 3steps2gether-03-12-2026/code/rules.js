@@ -51,14 +51,7 @@
   const CHANGE_SEAT = 0.2;           // chance, each time a fake rider acts, of changing seats
   const DOOR = 0;
 
-  const NAMES = [
-    "COOKIE", "TIGER", "FIG", "MOTH", "PLUM", "BISCUIT", "OTTER", "PEBBLE", "MANGO", "WREN",
-    "TOFU", "BEAN", "COMET", "MOSS", "PICKLE", "SPROUT", "NOODLE", "HAZEL", "BUTTON", "CLOVER",
-    "MUFFIN", "PEPPER", "DAISY", "FERN", "GINGER", "HONEY", "JUNIPER", "KIWI", "LEMON", "MAPLE",
-    "NUTMEG", "OLIVE", "PEANUT", "QUINCE", "RADISH", "SAGE", "TURNIP", "WAFFLE", "YAM", "ACORN",
-    "BAGEL", "CRUMB", "DUMPLING", "EEL", "FLUFF", "GOOSE", "HERON", "IGLOO", "JELLY", "KOALA",
-    "LLAMA", "MITTEN", "NEWT", "ONION", "POPPY", "RAVEN", "SARDINE", "TOAST", "WALNUT", "ZEBRA",
-  ];
+  const NAMES = Object.keys(TEXT.en.names);   // "PIG", "PIGEON"…, in every language in texts.js
   // You are the only blue one on the bus; everyone else is brown or orange.
   const YOUR_COLOUR = "blue";
   const COLOURS = ["brown", "orange"];
