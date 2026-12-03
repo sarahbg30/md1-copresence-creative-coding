@@ -10,7 +10,6 @@
 // mixes: one line for every pair of actions, {A} and {B} as in rules.js.
 // stops: the four stops on the route; every one is just "the bus stop".
 // names: the riders' names (rules.js takes the list from the English ones).
-// orders: when you can do each thing, on the pass.
 // The functions write the bus's own lines: who gets on and off, and so on.
 // Hindi is in Devanagari; Lebanese is in Arabizi, the way it's texted.
 
@@ -25,7 +24,7 @@
     name: "English",
     actions: zip(ORDER, ["burps", "does the 67 with {who}", "blows bubbles at a bird"]),
     yours: zip(ORDER, ["burp", "do the 67", "blow bubbles"]),
-    doIt: "do something", checklist: "THINGS TO DO", pass: "bus pass",
+    doIt: "do something", checklist: "CHECKLIST", pass: "bus pass",
     kinds: { sixseven: "Something fun", burp: "Something gross", bubbles: "Something sweet" },
     nobody: "nobody",
     mixes: zip(MIXES, [
@@ -38,10 +37,6 @@
     ]),
     stops: ["the bus stop", "the bus stop", "the bus stop", "the bus stop"],
     names: zip(NAMES, ["Pig", "Pigeon", "Frog", "Snail", "Cat", "Dog", "Sheep", "Octopus", "Clownfish", "Carp", "Crab", "Leek", "Tomato", "Olive", "Cucumber", "Broccoli", "Spinach", "Eggplant", "Ginger", "Potato", "Onion", "Artichoke", "Avocado", "Banana", "Orange", "Grapefruit", "Apricot", "Cherry", "Pear", "Peach", "Lemon", "Clementine", "Blueberry", "Mango", "Coconut", "Apple", "Pomegranate", "Cantaloupe", "Egg", "Milk", "Juice", "Cream", "Flour", "Yeast", "Water", "Soda", "Monster"]),
-    orders: zip(ORDER, ["Sit down first.", "Stand next to someone.", "Wait for a bird."]),
-    card: { title: "PERMANENT LICENSE OF TRAVEL", number: "NO. 3S2G-2026", rows: ["Issued to", "Date of birth", "Place of issue", "Date of issue"],
-      head: "IMPORTANT", important: "The holder of this licence takes three steps together with strangers before getting off, unless the bus says otherwise.",
-      signature: "Signature of authorized traveler", photo: "Photograph of authorized traveler" },
     nextBus: "next bus", turn: "turn your phone sideways\nto ride the bus", full: "full screen",
     hint: "To play full screen, tap <b>Share</b>, then <b>Add to Home Screen</b>.<br>Then open 3stops 2gether from your home screen.<br><br><small>(tap to close)</small>",
     and: "and",
@@ -58,7 +53,7 @@
     name: "Français",
     actions: zip(ORDER, ["rote", "fait le 67 avec {who}", "fait des bulles pour un oiseau"]),
     yours: zip(ORDER, ["roter", "faire le 67", "faire des bulles"]),
-    doIt: "faire quelque chose", checklist: "À FAIRE", pass: "pass de bus",
+    doIt: "faire quelque chose", checklist: "CHECKLIST", pass: "pass de bus",
     kinds: { sixseven: "Un truc drôle", burp: "Un truc dégoûtant", bubbles: "Un truc mignon" },
     nobody: "personne",
     mixes: zip(MIXES, [
@@ -71,10 +66,6 @@
     ]),
     stops: ["l'arrêt de bus", "l'arrêt de bus", "l'arrêt de bus", "l'arrêt de bus"],
     names: zip(NAMES, ["Cochon", "Pigeon", "Grenouille", "Escargot", "Chat", "Chien", "Mouton", "Poulpe", "Poisson-clown", "Carpe", "Crabe", "Poireau", "Tomate", "Olive", "Concombre", "Brocoli", "Épinard", "Aubergine", "Gingembre", "Patate", "Oignon", "Artichaut", "Avocat", "Banane", "Orange", "Pamplemousse", "Abricot", "Cerise", "Poire", "Pêche", "Citron", "Clémentine", "Myrtille", "Mangue", "Coco", "Pomme", "Grenade", "Melon", "Œuf", "Lait", "Jus", "Crème", "Farine", "Levure", "Eau", "Soda", "Monster"]),
-    orders: zip(ORDER, ["Assieds-toi d'abord.", "Mets-toi à côté de quelqu'un.", "Attends un oiseau."]),
-    card: { title: "PERMIS DE VOYAGE PERMANENT", number: "N° 3S2G-2026", rows: ["Délivré à", "Date de naissance", "Lieu de délivrance", "Date de délivrance"],
-      head: "IMPORTANT", important: "Le titulaire de ce permis fait trois pas avec des inconnus avant de descendre, sauf si le bus en décide autrement.",
-      signature: "Signature du voyageur autorisé", photo: "Photo du voyageur autorisé" },
     nextBus: "bus suivant", turn: "tourne ton téléphone\npour prendre le bus", full: "plein écran",
     hint: "Pour jouer en plein écran, touche <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.<br>Ouvre ensuite 3stops 2gether depuis ton écran d'accueil.<br><br><small>(touche pour fermer)</small>",
     and: "et",
@@ -91,7 +82,7 @@
     name: "Español",
     actions: zip(ORDER, ["eructa", "hace el 67 con {who}", "hace pompas para un pájaro"]),
     yours: zip(ORDER, ["eructar", "hacer el 67", "hacer pompas"]),
-    doIt: "hacer algo", checklist: "POR HACER", pass: "pase de bus",
+    doIt: "hacer algo", checklist: "LISTA", pass: "pase de bus",
     kinds: { sixseven: "Algo divertido", burp: "Algo asqueroso", bubbles: "Algo tierno" },
     nobody: "nadie",
     mixes: zip(MIXES, [
@@ -104,10 +95,6 @@
     ]),
     stops: ["la parada de autobús", "la parada de autobús", "la parada de autobús", "la parada de autobús"],
     names: zip(NAMES, ["Cerdo", "Paloma", "Rana", "Caracol", "Gato", "Perro", "Oveja", "Pulpo", "Pez-payaso", "Carpa", "Cangrejo", "Puerro", "Tomate", "Aceituna", "Pepino", "Brócoli", "Espinaca", "Berenjena", "Jengibre", "Patata", "Cebolla", "Alcachofa", "Aguacate", "Plátano", "Naranja", "Pomelo", "Albaricoque", "Cereza", "Pera", "Melocotón", "Limón", "Clementina", "Arándano", "Mango", "Coco", "Manzana", "Granada", "Melón", "Huevo", "Leche", "Zumo", "Nata", "Harina", "Levadura", "Agua", "Refresco", "Monster"]),
-    orders: zip(ORDER, ["Siéntate primero.", "Ponte al lado de alguien.", "Espera un pájaro."]),
-    card: { title: "LICENCIA PERMANENTE DE VIAJE", number: "N.º 3S2G-2026", rows: ["Expedida a", "Fecha de nacimiento", "Lugar de expedición", "Fecha de expedición"],
-      head: "IMPORTANTE", important: "El titular de esta licencia da tres pasos junto a desconocidos antes de bajarse, salvo que el autobús diga lo contrario.",
-      signature: "Firma del viajero autorizado", photo: "Fotografía del viajero autorizado" },
     nextBus: "siguiente autobús", turn: "gira el teléfono\npara subir al autobús", full: "pantalla completa",
     hint: "Para jugar en pantalla completa, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>.<br>Después abre 3stops 2gether desde tu pantalla de inicio.<br><br><small>(toca para cerrar)</small>",
     and: "y",
@@ -124,7 +111,7 @@
     name: "Deutsch",
     actions: zip(ORDER, ["rülpst", "macht die 67 mit {who}", "pustet Seifenblasen für einen Vogel"]),
     yours: zip(ORDER, ["rülpsen", "die 67 machen", "Seifenblasen pusten"]),
-    doIt: "etwas tun", checklist: "ZU TUN", pass: "Buspass",
+    doIt: "etwas tun", checklist: "CHECKLISTE", pass: "Buspass",
     kinds: { sixseven: "Etwas Lustiges", burp: "Etwas Ekliges", bubbles: "Etwas Süßes" },
     nobody: "niemandem",
     mixes: zip(MIXES, [
@@ -137,10 +124,6 @@
     ]),
     stops: ["Bushaltestelle", "Bushaltestelle", "Bushaltestelle", "Bushaltestelle"],
     names: zip(NAMES, ["Schwein", "Taube", "Frosch", "Schnecke", "Katze", "Hund", "Schaf", "Krake", "Clownfisch", "Karpfen", "Krabbe", "Lauch", "Tomate", "Olive", "Gurke", "Brokkoli", "Spinat", "Aubergine", "Ingwer", "Kartoffel", "Zwiebel", "Artischocke", "Avocado", "Banane", "Orange", "Grapefruit", "Aprikose", "Kirsche", "Birne", "Pfirsich", "Zitrone", "Clementine", "Heidelbeere", "Mango", "Kokosnuss", "Apfel", "Granatapfel", "Melone", "Ei", "Milch", "Saft", "Sahne", "Mehl", "Hefe", "Wasser", "Limo", "Monster"]),
-    orders: zip(ORDER, ["Setz dich zuerst.", "Stell dich neben jemanden.", "Warte auf einen Vogel."]),
-    card: { title: "DAUERHAFTE REISELIZENZ", number: "NR. 3S2G-2026", rows: ["Ausgestellt für", "Geburtsdatum", "Ausstellungsort", "Ausstellungsdatum"],
-      head: "WICHTIG", important: "Wer diese Lizenz besitzt, geht drei Schritte gemeinsam mit Fremden, bevor er aussteigt, außer der Bus sagt etwas anderes.",
-      signature: "Unterschrift des berechtigten Reisenden", photo: "Foto des berechtigten Reisenden" },
     nextBus: "nächster Bus", turn: "dreh dein Handy quer,\num Bus zu fahren", full: "Vollbild",
     hint: "Für Vollbild tippe auf <b>Teilen</b>, dann auf <b>Zum Home-Bildschirm</b>.<br>Öffne 3stops 2gether dann von deinem Home-Bildschirm.<br><br><small>(tippen zum Schließen)</small>",
     and: "und",
@@ -157,7 +140,7 @@
     name: "Čeština",
     actions: zip(ORDER, ["si říhne", "dělá 67 s {who}", "fouká bubliny na ptáka"]),
     yours: zip(ORDER, ["říhnout si", "udělat 67", "foukat bubliny"]),
-    doIt: "udělat něco", checklist: "ÚKOLY", pass: "průkazka",
+    doIt: "udělat něco", checklist: "SEZNAM", pass: "průkazka",
     kinds: { sixseven: "Něco vtipného", burp: "Něco nechutného", bubbles: "Něco roztomilého" },
     nobody: "nikoho",
     mixes: zip(MIXES, [
@@ -170,10 +153,6 @@
     ]),
     stops: ["zastávka", "zastávka", "zastávka", "zastávka"],
     names: zip(NAMES, ["Prase", "Holub", "Žába", "Šnek", "Kočka", "Pes", "Ovce", "Chobotnice", "Klaun", "Kapr", "Krab", "Pórek", "Rajče", "Oliva", "Okurka", "Brokolice", "Špenát", "Lilek", "Zázvor", "Brambora", "Cibule", "Artyčok", "Avokádo", "Banán", "Pomeranč", "Grep", "Meruňka", "Třešeň", "Hruška", "Broskev", "Citron", "Klementinka", "Borůvka", "Mango", "Kokos", "Jablko", "Granátovník", "Meloun", "Vejce", "Mléko", "Džus", "Smetana", "Mouka", "Droždí", "Voda", "Limonáda", "Monster"]),
-    orders: zip(ORDER, ["Nejdřív se posaď.", "Postav se vedle někoho.", "Počkej na ptáka."]),
-    card: { title: "TRVALÁ CESTOVNÍ LICENCE", number: "Č. 3S2G-2026", rows: ["Vydáno pro", "Datum narození", "Místo vydání", "Datum vydání"],
-      head: "DŮLEŽITÉ", important: "Držitel této licence udělá tři kroky spolu s cizími lidmi, než vystoupí, pokud autobus neřekne jinak.",
-      signature: "Podpis oprávněného cestujícího", photo: "Fotografie oprávněného cestujícího" },
     nextBus: "další autobus", turn: "otoč telefon na šířku\na jeď autobusem", full: "celá obrazovka",
     hint: "Pro hru na celou obrazovku klepni na <b>Sdílet</b> a pak na <b>Přidat na plochu</b>.<br>Pak otevři 3stops 2gether z plochy.<br><br><small>(klepni pro zavření)</small>",
     and: "a",
@@ -190,7 +169,7 @@
     name: "हिन्दी",
     actions: zip(ORDER, ["डकार ले रहे हैं", "{who} के साथ 67 कर रहे हैं", "चिड़िया के लिए बुलबुले उड़ा रहे हैं"]),
     yours: zip(ORDER, ["डकार लो", "67 करो", "बुलबुले उड़ाओ"]),
-    doIt: "कुछ करो", checklist: "करने के काम", pass: "बस पास",
+    doIt: "कुछ करो", checklist: "चेकलिस्ट", pass: "बस पास",
     kinds: { sixseven: "कुछ मज़ेदार", burp: "कुछ घिनौना", bubbles: "कुछ प्यारा" },
     nobody: "किसी",
     mixes: zip(MIXES, [
@@ -203,10 +182,6 @@
     ]),
     stops: ["बस स्टॉप", "बस स्टॉप", "बस स्टॉप", "बस स्टॉप"],
     names: zip(NAMES, ["सुअर", "कबूतर", "मेंढक", "घोंघा", "बिल्ली", "कुत्ता", "भेड़", "ऑक्टोपस", "क्लाउनफ़िश", "कार्प", "केकड़ा", "लीक", "टमाटर", "ज़ैतून", "खीरा", "ब्रोकली", "पालक", "बैंगन", "अदरक", "आलू", "प्याज़", "आर्टिचोक", "एवोकाडो", "केला", "संतरा", "चकोतरा", "खुबानी", "चेरी", "नाशपाती", "आड़ू", "नींबू", "क्लेमेंटाइन", "ब्लूबेरी", "आम", "नारियल", "सेब", "अनार", "खरबूजा", "अंडा", "दूध", "जूस", "मलाई", "आटा", "ख़मीर", "पानी", "सोडा", "मॉन्स्टर"]),
-    orders: zip(ORDER, ["पहले बैठ जाओ।", "किसी के पास खड़े हो जाओ।", "चिड़िया का इंतज़ार करो।"]),
-    card: { title: "स्थायी यात्रा लाइसेंस", number: "नं. 3S2G-2026", rows: ["जारी किया गया", "जन्म तिथि", "जारी करने का स्थान", "जारी करने की तिथि"],
-      head: "महत्वपूर्ण", important: "इस लाइसेंस का धारक उतरने से पहले अजनबियों के साथ तीन क़दम चलता है, जब तक बस कुछ और न कहे।",
-      signature: "अधिकृत यात्री के हस्ताक्षर", photo: "अधिकृत यात्री की फ़ोटो" },
     nextBus: "अगली बस", turn: "बस में चढ़ने के लिए\nफ़ोन को आड़ा करो", full: "पूरी स्क्रीन",
     hint: "पूरी स्क्रीन पर खेलने के लिए <b>शेयर</b> दबाओ, फिर <b>होम स्क्रीन पर जोड़ें</b>।<br>फिर 3stops 2gether को अपनी होम स्क्रीन से खोलो।<br><br><small>(बंद करने के लिए दबाओ)</small>",
     and: "और",
@@ -223,7 +198,7 @@
     name: "Lebnēni",
     actions: zip(ORDER, ["tjasha2", "3am ya3mel el 67 ma3 {who}", "3am ynaffekh fa2a3at la 3asfoura"]),
     yours: zip(ORDER, ["tjasha2", "3mol el 67", "naffekh fa2a3at"]),
-    doIt: "3mol shi", checklist: "LEZEM TA3MOL", pass: "kart el bus",
+    doIt: "3mol shi", checklist: "CHECKLIST", pass: "kart el bus",
     kinds: { sixseven: "Shi mahdoum", burp: "Shi mi2ref", bubbles: "Shi 7elo" },
     nobody: "wala 7ada",
     mixes: zip(MIXES, [
@@ -236,10 +211,6 @@
     ]),
     stops: ["maw2af el bus", "maw2af el bus", "maw2af el bus", "maw2af el bus"],
     names: zip(NAMES, ["Khanzir", "7amem", "Dofda3", "7alazoun", "Bsayne", "Kalb", "Kharouf", "Akhtabout", "Samket-mhar2aj", "Karp", "Salta3oun", "Kerrat", "Banadoura", "Zaytoun", "Khyar", "Brocoli", "Sbenegh", "Batenjen", "Zanjabil", "Batata", "Basal", "Ardishawke", "Avoca", "Moze", "Bourd2an", "Krifon", "Mishmosh", "Karaz", "Njase", "Durra2", "Laymoun", "Clementine", "Blueberry", "Manga", "Jawz-el-hind", "Tfe7a", "Remmene", "Shemmem", "Bayda", "7alib", "3asir", "2eshta", "Ta7in", "Khamira", "Mayy", "Gazouz", "Monster"]),
-    orders: zip(ORDER, ["2a3od bel awwal.", "W2af 7ad 7ada.", "Stanna 3asfoura."]),
-    card: { title: "RUKHSAT SAFAR DA2IME", number: "RA2M 3S2G-2026", rows: ["Ma3touta la", "Tarikh el wilede", "Ma7all el isdar", "Tarikh el isdar"],
-      head: "MOHEM", important: "Sa7eb hal rukhsa byemshi tlet khatwet ma3 ghoraba abel ma yenzal, ella iza el bus 2al ghayr shi.",
-      signature: "Tawi2 el msefer el masmou7 lo", photo: "Sourit el msefer el masmou7 lo" },
     nextBus: "el bus el jeye", turn: "dawwer telefonak\nta terkab el bus", full: "sha2sha kemle",
     hint: "Ta tel3ab 3al sha2sha kella, kbos <b>Share</b>, ba3den <b>Add to Home Screen</b>.<br>Ba3den ftah 3stops 2gether men el home screen.<br><br><small>(kbos ta tsakker)</small>",
     and: "w",

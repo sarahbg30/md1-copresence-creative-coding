@@ -681,7 +681,6 @@ function begin() {
   ride.lang = lang();
   ride.stops = texts().stops;   // every stop is just "the bus stop"
   document.getElementById("loading-bird")?.remove();
-  cardPrintPicture();   // ready before the card comes out
   routePicture(0); markerPicture();   // and the route map, before the bus
   t0 = performance.now();
   if (LIVE) joinLoop();
@@ -913,84 +912,6 @@ function blurBehindCard(ctx, a) {
   ctx.drawImage(cardBg, 0, 0);
   ctx.restore();
 }
-// The printed part of the card, in a typewriter face like an old travel
-// licence: titles, the labels on dotted lines (the handwriting sits on them),
-// two short paragraphs and the captions. Laid out on the 1200 x 787
-// card-small.png, drawn once, through the filter.
-const CARD_FONT = "Courier Prime", CARD_INK = "#3b3330";
-const CARD_ROWS = [210, 252, 298, 343];   // the baseline of each label, from the top
-// First your checklist: its title, then each thing to do with when you can
-// do it. Then the paragraph [title, text]. The words are in texts.js
-// (checklist, yours, orders, card).
-const CARD_PARAS = () => [[texts().card.head, texts().card.important]];
-let cardPrint = null;
-function cardPrintPicture() {
-  if (cardPrint) return cardPrint;
-  const fonts = [`bold 15px "${CARD_FONT}"`, `15px "${CARD_FONT}"`, `italic 12px "${CARD_FONT}"`];
-  if (!fonts.every(f => document.fonts.check(f))) { fonts.forEach(f => document.fonts.load(f)); return null; }
-  const c = document.createElement("canvas");
-  c.width = 1200; c.height = 787;
-  const g = c.getContext("2d", { willReadFrequently: true });
-  g.fillStyle = CARD_INK;
-  const left = 605, right = 1035, mid = (left + right) / 2;   // the printed column
-  const font = (style, px) => { g.font = `${style} ${px}px "${CARD_FONT}"`; };
-  const dots = (x0, x1, y) => { for (let x = x0; x < x1; x += 6) g.fillRect(x, y - 1.5, 2, 2); };
-  g.textAlign = "center";
-  const words = texts().card;
-  font("bold", 17); g.fillText(words.title, mid, 158);
-  font("bold", 15); g.fillText(words.number, mid, 180);
-  g.textAlign = "left";
-  font("", 14);
-  for (const [i, y] of CARD_ROWS.entries()) {
-    const label = words.rows[i];
-    g.fillText(label, left, y);
-    dots(left + g.measureText(label).width + 6, right, y);
-  }
-  let y = 390;
-  const lines = (text, style, px = 13) => {
-    font(style, px);
-    let line = "";
-    for (const word of text.split(" ")) {
-      const next = line ? line + " " + word : word;
-      if (g.measureText(next).width > right - left && line) { g.fillText(line, left, y); y += px + 4; line = word; }
-      else line = next;
-    }
-    g.fillText(line, left, y);
-  };
-  g.textAlign = "center";
-  font("bold", 22); g.fillText(texts().checklist, mid, y);
-  y += 30;
-  g.textAlign = "left";
-  for (const a of CHECKLIST) {
-    g.strokeStyle = CARD_INK; g.lineWidth = 1.5;
-    g.strokeRect(left + 2, y - 13, 14, 14);             // an empty box to tick
-    const thing = texts().kinds[a].toUpperCase(), order = " " + texts().orders[a];
-    let px = 15;
-    font("bold", px);
-    const fits = () => { font("bold", px); const w = g.measureText(thing).width; font("", px); return w + g.measureText(order).width < right - left - 26; };
-    while (!fits() && px > 10) px--;                   // long lines shrink to fit
-    font("bold", px); g.fillText(thing, left + 26, y);
-    const w = g.measureText(thing).width;
-    font("", px); g.fillText(order, left + 26 + w, y);
-    y += 26;
-  }
-  y += 18;
-  for (const [title, text] of CARD_PARAS()) {
-    g.textAlign = "center";
-    font("bold", 14);
-    g.fillText(title, mid, y);
-    y += 22;
-    g.textAlign = "left";
-    lines(text, "");
-    y += 30;
-  }
-  dots(left, right, 678);
-  g.textAlign = "center";
-  font("italic", 12);
-  g.fillText(words.signature, mid, 696);
-  g.fillText(words.photo, 345, 655);
-  return cardPrint = DreamAssets.filterCanvas(c, 1, true);
-}
 // The pass also opens with its button (top left), at the stop and on the
 // bus, and closes when you press it again. Opened at the stop, it goes
 // away by itself when you get on the bus.
@@ -1025,8 +946,6 @@ function drawCard(ctx, now, t) {
   ctx.save();
   ctx.globalAlpha = a;
   ctx.drawImage(DreamAssets.frame(cardPic, now), x, y, w, h);
-  const print = cardPrintPicture();
-  if (print) ctx.drawImage(DreamAssets.frame(print, now), x, y, w, h);
   if (cardText.frames.length) ctx.drawImage(DreamAssets.frame(cardText, now), x, y, w, h);
   if (cardBirds.frames.length) {
     const i = Math.floor(now / (1000 / CARD_BIRD_FPS)) % CARD_BIRD_FRAMES;
@@ -1371,7 +1290,7 @@ function drawRoute(now, t) {
 }
 
 // --- The checklist ---------------------------------------------------------------
-// While you ride, a button in the top left corner ("things to do 1/3").
+// While you ride, a button in the top left corner ("CHECKLIST 1/3").
 // Pressing it opens the list under it, in a hand-drawn note like the
 // buttons, and pressing it again closes it. Each thing gets a tick when
 // you've done it.
