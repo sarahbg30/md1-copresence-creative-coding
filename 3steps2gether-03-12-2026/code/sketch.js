@@ -96,7 +96,7 @@ const clock = () => (performance.now() - t0) * SPEED;   // the ride's time, `t`
 // on screen every stop is just "the bus stop"),
 // then starts again, on the same clock for everyone (the time of day,
 // counted from 1970). When you arrive you wait for the next stop it calls at
-// (at least CATCH_BY away, so you have time to take out your card), get on there
+// (at least CATCH_BY away, so you have time to get ready), get on there
 // and ride three stops. At the end of a line the bus carries on as the next one. Stops
 // are numbered from 1970 too, so everyone agrees on them (boardStop). The
 // clock is negative while you wait.
@@ -145,8 +145,8 @@ function newRide() {
   boardedAt = -1;
   ride = R.createRide({ fakes: false });
   me = R.you(ride);
-  // Riding alone (not LIVE), the bus comes after 20 s: 10 s of the stop, then
-  // 10 s with your card out. On the live bus joinLoop() sets the real time.
+  // Riding alone (not LIVE), the bus comes after 20 s. On the live bus
+  // joinLoop() sets the real time.
   ride.nextStopAt = 20000;
 }
 newRide();
@@ -782,7 +782,7 @@ function draw() {
   pop();
   drawRoute(now, t);   // the bus's way, above it: stops passed filled in
   drawChecklist(now);
-  drawCard(drawingContext, now, t);   // when you open your pass
+  drawCard(drawingContext, now);   // when you open your pass
   drawButtons(now);
 }
 
@@ -879,16 +879,17 @@ function drawStop(now, t) {
   drawFrontCloud(ctx, now);
   drawBirds(ctx, now, "front");
   pop();
-  drawCard(ctx, now, t);
+  drawCard(ctx, now);
 }
 
 // --- The bus card ----------------------------------------------------------------
-// When the bus is coming, you take out your bus card: it shows in the middle
-// of the screen for the last CARD_TIME of the wait, with the little birds
-// around its edge flapping (3 drawings, card-bird-anim in naked assets).
+// Your bus card, opened with its button: it shows in the middle of the
+// screen, with the little birds around its edge flapping (3 drawings,
+// card-bird-anim in naked assets). It is a card in 3D (#pass3d in
+// index.html, with a front and a back): drag it to turn it around.
 // card-small.png and card-birds-*.png are cut from the 6307 x 1462 drawings,
 // all to the same box, so they sit on top of each other.
-const CARD_TIME = 10000, CARD_FADE = 250, CARD_BIRD_FPS = 4;
+const CARD_FADE = 250, CARD_BIRD_FPS = 4;
 const cardPic = DreamAssets.picture(ASSETS + "bus-pass/card-small.png", 1);
 // The birds around the card: one sheet of 3 frames side by side, each cut to
 // CARD_BIRD_BOX ([x, y, w, h]) on the 1200 x 787 card.
@@ -966,48 +967,116 @@ function blurBehindCard(ctx, a) {
   ctx.drawImage(cardBg, 0, 0);
   ctx.restore();
 }
-// The pass also opens with its button (top left), at the stop and on the
-// bus, and closes when you press it again. Opened at the stop, it goes
-// away by itself when you get on the bus.
+// The pass opens with its button (top left), at the stop and on the bus,
+// and closes when you press it again. Opened at the stop, it goes away by
+// itself when you get on the bus.
 let passOpen = false, passOpenedAt = -1e9;
 function openPass(open) {
   passOpen = open;
   passOpenedAt = millis();
+  turnX = turnY = 0;   // it opens the right way up
 }
 function passButton() {
-  const size = checklistSize();
-  const label = texts().pass;
-  textFont(FONT);
-  textStyle(BOLD);
-  textSize(size);
+  const h = checklistSize() * ICON_BUTTON;
   const next = checklistShown() ? checklistButton() : null;   // to the right of the checklist
   const x = next ? next.x + next.w + 1.5 * PCT : checklistLeft();
-  return { id: "pass", x, y: 1.5 * PCT, w: textWidth(label) + 4.8 * PCT, h: size + 1 * PCT, label, size, enabled: true, tilt: 1,
+  return { id: "pass", x, y: 1.5 * PCT, w: h * 1.35, h, icon: drawPassIcon, enabled: true, tilt: 1,
     do: () => openPass(!passOpen) };
 }
+// Your pass itself, very small.
+function drawPassIcon(b, now) {
+  const w = b.w * 0.78, h = w * 787 / 1200;
+  if (cardPic.frames.length) drawingContext.drawImage(DreamAssets.frame(cardPic, now), -w / 2, -h / 2, w, h);
+}
 
-function drawCard(ctx, now, t) {
-  if (!cardPic.frames.length) return;
-  const left = ride.nextStopAt - t;
-  const before = atStop() && left <= CARD_TIME ? (CARD_TIME - left) / SPEED : -1;   // ms since it came out by itself
-  const opened = passOpen ? now - passOpenedAt : -1;                                 // ms since you opened it
-  const shown = Math.max(before, opened);
+// The card in 3D: two faces (canvases of the 1200 x 787 card) on a page
+// element the browser turns in perspective. Dragging it turns it: sideways
+// all the way round, up and down a little.
+const passStage = document.getElementById("pass-stage"), pass3d = document.getElementById("pass3d");
+const [passFront, passBack] = pass3d.querySelectorAll("canvas");
+const TURN = { perDrag: 0.5, maxTilt: 50 };   // degrees per pixel dragged; how far it tilts up or down
+let turnX = 0, turnY = 0, dragFrom = null;
+pass3d.addEventListener("pointerdown", e => {
+  dragFrom = { x: e.clientX, y: e.clientY, turnX, turnY };
+  pass3d.setPointerCapture(e.pointerId);
+  pass3d.classList.add("dragging");
+});
+pass3d.addEventListener("pointermove", e => {
+  if (!dragFrom) return;
+  turnY = dragFrom.turnY + (e.clientX - dragFrom.x) * TURN.perDrag;
+  turnX = constrain(dragFrom.turnX - (e.clientY - dragFrom.y) * TURN.perDrag, -TURN.maxTilt, TURN.maxTilt);
+});
+for (const type of ["pointerup", "pointercancel"]) pass3d.addEventListener(type, () => { dragFrom = null; pass3d.classList.remove("dragging"); });
+for (const type of ["touchstart", "mousedown"]) pass3d.addEventListener(type, e => e.stopPropagation());   // not a press in the game
+
+// The front: the card, what's written on it, the birds around it.
+function drawPassFront(now) {
+  const g = passFront.getContext("2d");
+  g.clearRect(0, 0, 1200, 787);
+  g.drawImage(DreamAssets.frame(cardPic, now), 0, 0);
+  const writing = passTextPicture();
+  if (writing) g.drawImage(DreamAssets.frame(writing, now), 0, 0);
+  drawPassBirds(g, now);
+}
+// The back: the same card turned over (its outline mirrored), and where the
+// photo was, the card's own yellow paper (a plain patch of the front,
+// PAPER_PATCH, stretched over it), "Write your own journey" (texts.js
+// backLine) in the middle, and the birds around it.
+const PASS_BACK_PAPER = [110, 130, 980, 540, 40];   // x, y, w, h, corner of the plain paper
+const PAPER_PATCH = [640, 480, 380, 160];           // x, y, w, h: plain yellow on the front
+let passBackText = null;
+function passBackTextPicture() {
+  if (passBackText?.key === lang()) return passBackText;
+  if (!document.fonts.check(`bold 60px "${FONT}"`)) return null;
+  const c = document.createElement("canvas");
+  c.width = 1200; c.height = 787;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.fillStyle = PASS_INK;
+  g.textAlign = "center";
+  let px = 100;
+  const line = texts().backLine;
+  do g.font = `bold ${px}px "${FONT}"`; while (g.measureText(line).width > 900 && --px > 40);
+  g.fillText(line, 600, 420);
+  return passBackText = { key: lang(), ...DreamAssets.filterCanvas(c, 1, true) };
+}
+function drawPassBack(now) {
+  const g = passBack.getContext("2d");
+  g.clearRect(0, 0, 1200, 787);
+  g.save();
+  g.translate(1200, 0);
+  g.scale(-1, 1);
+  g.drawImage(DreamAssets.frame(cardPic, now), 0, 0);
+  g.restore();
+  const [px, py, pw, ph, corner] = PASS_BACK_PAPER;
+  g.save();
+  g.beginPath();
+  g.roundRect(px, py, pw, ph, corner);
+  g.clip();
+  g.drawImage(DreamAssets.frame(cardPic, now), ...PAPER_PATCH, px, py, pw, ph);
+  g.restore();
+  const title = passBackTextPicture();
+  if (title) g.drawImage(DreamAssets.frame(title, now), 0, 0);
+  drawPassBirds(g, now);
+}
+function drawPassBirds(g, now) {
+  if (!cardBirds.frames.length) return;
+  const i = Math.floor(now / (1000 / CARD_BIRD_FPS)) % CARD_BIRD_FRAMES;
+  const [bx, by, bw, bh] = CARD_BIRD_BOX;
+  g.drawImage(DreamAssets.frame(cardBirds, now), i * bw, 0, bw, bh, bx, by, bw, bh);
+}
+
+function drawCard(ctx, now) {
+  const shown = passOpen && cardPic.frames.length ? now - passOpenedAt : -1;   // ms since you opened it
+  passStage.classList.toggle("open", shown >= 0);
   if (shown < 0) return;
   const a = easeInOut(Math.min(1, shown / CARD_FADE));
   const w = Math.min(width * 0.62, height * 0.75 * cardPic.w / cardPic.h), h = w * cardPic.h / cardPic.w;
   const x = (width - w) / 2, y = (height - h) / 2 + 20 * (1 - a);   // comes up a little
   blurBehindCard(ctx, a);
-  ctx.save();
-  ctx.globalAlpha = a;
-  ctx.drawImage(DreamAssets.frame(cardPic, now), x, y, w, h);
-  const writing = passTextPicture();
-  if (writing) ctx.drawImage(DreamAssets.frame(writing, now), x, y, w, h);
-  if (cardBirds.frames.length) {
-    const i = Math.floor(now / (1000 / CARD_BIRD_FPS)) % CARD_BIRD_FRAMES;
-    const [bx, by, bw, bh] = CARD_BIRD_BOX, sx = w / cardPic.w;
-    ctx.drawImage(DreamAssets.frame(cardBirds, now), i * bw, 0, bw, bh, x + bx * sx, y + by * sx, bw * sx, bh * sx);
-  }
-  ctx.restore();
+  Object.assign(pass3d.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, opacity: a,
+    transform: `rotateX(${turnX}deg) rotateY(${turnY}deg)` });
+  drawPassFront(now);
+  drawPassBack(now);
 }
 
 // --- While loading, and "turn your phone" ----------------------------------------
@@ -1358,15 +1427,33 @@ let checklistOpen = false;
 const checklistShown = () => me.where === "bus" || ride.over;
 const checklistLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
 const checklistSize = () => (touchScreen() ? 2.6 : 2) * PCT;
+// The checklist and pass buttons are pictures, not words: ICON_BUTTON times
+// the size of the words is their height.
+const ICON_BUTTON = 2.6;
 function checklistButton() {
-  const size = checklistSize();
-  const label = texts().checklist;
-  textFont(FONT);
-  textStyle(BOLD);
-  textSize(size);
-  const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
-  return { id: "checklist", x: checklistLeft(), y: 1.5 * PCT, w, h, label, size, enabled: true, tilt: -1.5,
+  const h = checklistSize() * ICON_BUTTON;
+  return { id: "checklist", x: checklistLeft(), y: 1.5 * PCT, w: h, h, icon: drawChecklistIcon, enabled: true, tilt: -1.5,
     do: () => { checklistOpen = !checklistOpen; } };
+}
+// A little clipboard with three lines, a tick in each box you've done.
+function drawChecklistIcon(b) {
+  const s = b.h, lw = 0.25 * PCT;
+  stroke(BLUE);
+  strokeWeight(lw);
+  noFill();
+  rect(-0.27 * s, -0.33 * s, 0.54 * s, 0.68 * s, 0.06 * s);       // the board
+  fill(BLUE);
+  rect(-0.11 * s, -0.39 * s, 0.22 * s, 0.1 * s, 0.03 * s);         // its clip
+  CHECKLIST.forEach((a, i) => {
+    const y = -0.14 * s + i * 0.18 * s, box = 0.1 * s, bx = -0.19 * s;
+    noFill();
+    rect(bx, y - box / 2, box, box, 0.015 * s);
+    line(bx + 0.16 * s, y, 0.19 * s, y);
+    if (me.done.includes(a)) {
+      line(bx + box * 0.15, y, bx + box * 0.45, y + box * 0.35);
+      line(bx + box * 0.45, y + box * 0.35, bx + box * 1.05, y - box * 0.55);
+    }
+  });
 }
 
 function drawChecklist(now) {
@@ -1454,10 +1541,13 @@ function drawButtons(now) {
     fill(PAPER);
     rect(-b.w / 2, -b.h / 2, b.w, b.h, 2.2 * PCT, 0.8 * PCT, 2 * PCT, 0.9 * PCT);
     noStroke();
-    fill(b.enabled ? BLUE : GREY_BLUE);
-    textSize(b.size);
-    textAlign(CENTER, CENTER);
-    text(b.label, 0, -0.1 * b.size);
+    if (b.icon) b.icon(b, now);
+    else {
+      fill(b.enabled ? BLUE : GREY_BLUE);
+      textSize(b.size);
+      textAlign(CENTER, CENTER);
+      text(b.label, 0, -0.1 * b.size);
+    }
     pop();
   }
   pop();

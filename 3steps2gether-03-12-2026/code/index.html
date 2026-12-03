@@ -58,6 +58,13 @@
   #full:active { transform: rotate(2deg) scale(0.94); }
   @media (pointer: coarse) { #full.show { display: block; } }
   /* On an iPhone, Safari can't go full screen: how to add it to the home screen. */
+  /* The bus pass in 3D (sketch.js draws its two faces): drag it to turn it. */
+  #pass-stage { position: fixed; inset: 0; z-index: 1; perspective: 1400px; pointer-events: none; display: none; }
+  #pass-stage.open { display: block; }
+  #pass3d { position: absolute; transform-style: preserve-3d; pointer-events: auto; cursor: grab; touch-action: none; }
+  #pass3d.dragging { cursor: grabbing; }
+  #pass3d .face { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  #pass3d .back { transform: rotateY(180deg); }
   #home-hint {
     position: fixed; inset: 0; z-index: 11; display: none; align-items: center; justify-content: center;
     background: rgba(22, 33, 58, 0.55); padding: 20px;   /* --night, see-through */
@@ -82,10 +89,11 @@
 </head>
 <body>
 <div id="loading-bird"></div>
+<div id="pass-stage"><div id="pass3d"><canvas class="face" width="1200" height="787"></canvas><canvas class="face back" width="1200" height="787"></canvas></div></div>
 <div id="lang"></div>
 <button id="full" class="drawn" type="button">full screen</button>
 <div id="home-hint"><p>To play full screen, tap <b>Share</b>, then <b>Add to Home Screen</b>.<br>Then open 3stops 2gether from your home screen.<br><br><small>(tap to close)</small></p></div>
-<script src="texts.js?v=10"></script>
+<script src="texts.js?v=12"></script>
 <script>
   // The first screen: choosing a language. While the game loads, only the
   // yellow bird flies (#loading-bird). Once it's ready, the game calls
@@ -271,7 +279,7 @@
 <script src="../resized-assets/positions.js?v=2"></script>
 <script src="dreamcore-assets.js?v=4"></script>
 <script src="dreamcore-filter.js?v=4"></script>
-<script src="sketch.js?v=132"></script>
+<script src="sketch.js?v=134"></script>
 <script type="module" src="live.js?v=6"></script>
 </body>
 </html>
