@@ -59,6 +59,7 @@ const PASS_INK = "#3b3330";       // the writing on your bus pass
 
 // --- Where things are on the bus drawing -----------------------------------------
 const WINDOWS = [190, 318, 615, 912, 1240, 1548, 1866, 2163];   // left edges, front to back
+const WINDOW_BOTTOM = 432;        // below this the bus's body hides what's outside
 const SEAT_X = {
   [R.LANE.window]: [409, 528, 685, 804, 997, 1134, 1327, 1438, 1634, 1765, 1951, 2057, 2256, 2383],
   [R.LANE.aisle]: [400, 517, 677, 788, 994, 1124, 1322, 1431, 1628, 1754, 1946, 2052, 2256, 2375],
@@ -1169,7 +1170,12 @@ function drawBus(now) {
     drawCloudStrip(ctx, windowClouds, now);
     ctx.restore();
   }
-  drawLandscapeStrip(ctx, now, viewX.at(now));                // the hills, where they are outside
+  ctx.save();                                                  // the hills, where they are outside,
+  ctx.beginPath();                                             // only down to the bottom of the windows
+  ctx.rect(-W, 0, 3 * W, WINDOW_BOTTOM);
+  ctx.clip();
+  drawLandscapeStrip(ctx, now, viewX.at(now));
+  ctx.restore();
   drawBirds(ctx, now, "window", viewX.at(now), -BUS_TOP);   // outside, seen through the glass
   ctx.restore();
   paint(ctx, sprites.interior, now);
