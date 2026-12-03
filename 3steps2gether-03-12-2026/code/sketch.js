@@ -865,7 +865,6 @@ function drawStop(now, t) {
 // all to the same box, so they sit on top of each other.
 const CARD_TIME = 10000, CARD_FADE = 250, CARD_BIRD_FPS = 4;
 const cardPic = DreamAssets.picture(ASSETS + "bus-pass/card-small.png", 1);
-const cardText = DreamAssets.picture(ASSETS + "bus-pass/card-text.png", 1);   // exemple-text-manuscrit: name, dates, place, signature
 // The birds around the card: one sheet of 3 frames side by side, each cut to
 // CARD_BIRD_BOX ([x, y, w, h]) on the 1200 x 787 card.
 const cardBirds = DreamAssets.picture(ASSETS + "bus-pass/card-birds-sheet.png", 1);
@@ -946,7 +945,6 @@ function drawCard(ctx, now, t) {
   ctx.save();
   ctx.globalAlpha = a;
   ctx.drawImage(DreamAssets.frame(cardPic, now), x, y, w, h);
-  if (cardText.frames.length) ctx.drawImage(DreamAssets.frame(cardText, now), x, y, w, h);
   if (cardBirds.frames.length) {
     const i = Math.floor(now / (1000 / CARD_BIRD_FPS)) % CARD_BIRD_FRAMES;
     const [bx, by, bw, bh] = CARD_BIRD_BOX, sx = w / cardPic.w;
@@ -1290,7 +1288,7 @@ function drawRoute(now, t) {
 }
 
 // --- The checklist ---------------------------------------------------------------
-// While you ride, a button in the top left corner ("CHECKLIST 1/3").
+// While you ride, a button in the top left corner ("CHECKLIST").
 // Pressing it opens the list under it, in a hand-drawn note like the
 // buttons, and pressing it again closes it. Each thing gets a tick when
 // you've done it.
@@ -1304,7 +1302,7 @@ const checklistLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
 const checklistSize = () => (touchScreen() ? 2.6 : 2) * PCT;
 function checklistButton() {
   const size = checklistSize();
-  const label = `${texts().checklist} ${me.done.length}/${CHECKLIST.length}`;
+  const label = texts().checklist;
   textFont(FONT);
   textStyle(BOLD);
   textSize(size);
