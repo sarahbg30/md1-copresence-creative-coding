@@ -43,7 +43,7 @@ const lang = () => window.LANG || "en";
 const texts = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts.js
 
 // --- Colours (index.html has the same ones as CSS variables) ---------------------
-const SKY_BLUE = "#87a4ad";       // behind everything
+const SKY_BLUE = "#090088";       // behind everything
 const INK = "#676b6e";            // outlines: the route, the buttons
 const PAPER = "#f6ecf0";          // inside the buttons, and the stops not reached yet
 const BLUE = "#4f6ff0";           // button words, stops passed, the bus on the route
@@ -53,6 +53,7 @@ const NAME_FILL = "#ff86d6";      // other people's names, pink…
 const MY_NAME_FILL = "#4f8dff";   // …your own, blue…
 const NAME_OUTLINE = "#000000";   // …in a black outline
 const GLASS = [85, 128, 251];     // the blue of the front window's glass
+const PASS_INK = "#3b3330";       // the writing on your bus pass
 
 // --- Where things are on the bus drawing -----------------------------------------
 const WINDOWS = [190, 318, 615, 912, 1240, 1548, 1866, 2163];   // left edges, front to back
@@ -893,6 +894,36 @@ const cardPic = DreamAssets.picture(ASSETS + "bus-pass/card-small.png", 1);
 // CARD_BIRD_BOX ([x, y, w, h]) on the 1200 x 787 card.
 const cardBirds = DreamAssets.picture(ASSETS + "bus-pass/card-birds-sheet.png", 1);
 const CARD_BIRD_FRAMES = 3, CARD_BIRD_BOX = [57, 53, 1086, 687];
+// What's written on the pass, right of the photo: your name, big, and what
+// the game is (texts.js passLine). Laid out on the 1200 x 787 card, drawn
+// through the filter once per name and language (a new ride, a new name).
+const PASS_TEXT = { left: 600, right: 1050, name: 290, line: 400 };
+let passText = null;
+function passTextPicture() {
+  const key = me.name + lang();
+  if (passText?.key === key) return passText;
+  if (!document.fonts.check(`bold 60px "${FONT}"`)) return null;
+  const c = document.createElement("canvas");
+  c.width = 1200; c.height = 787;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  const { left, right } = PASS_TEXT, mid = (left + right) / 2;
+  g.fillStyle = PASS_INK;
+  g.textAlign = "center";
+  let px = 72;
+  const name = R.nameIn(me.name, lang());
+  do g.font = `bold ${px}px "${FONT}"`; while (g.measureText(name).width > right - left && --px > 30);
+  g.fillText(name, mid, PASS_TEXT.name);
+  // The sentence, wrapped to the column.
+  g.font = `34px "${FONT}"`;
+  let y = PASS_TEXT.line, line = "";
+  for (const word of texts().passLine.split(" ")) {
+    const next = line ? line + " " + word : word;
+    if (line && g.measureText(next).width > right - left) { g.fillText(line, mid, y); y += 42; line = word; }
+    else line = next;
+  }
+  g.fillText(line, mid, y);
+  return passText = { key, ...DreamAssets.filterCanvas(c, 1, true) };
+}
 // The stop behind the card goes blurry while the card is out (`a`: 0 to 1).
 // Where the browser has no blur filter, it's shrunk and stretched instead.
 const CARD_BLUR = 8;   // px
@@ -969,6 +1000,8 @@ function drawCard(ctx, now, t) {
   ctx.save();
   ctx.globalAlpha = a;
   ctx.drawImage(DreamAssets.frame(cardPic, now), x, y, w, h);
+  const writing = passTextPicture();
+  if (writing) ctx.drawImage(DreamAssets.frame(writing, now), x, y, w, h);
   if (cardBirds.frames.length) {
     const i = Math.floor(now / (1000 / CARD_BIRD_FPS)) % CARD_BIRD_FRAMES;
     const [bx, by, bw, bh] = CARD_BIRD_BOX, sx = w / cardPic.w;
