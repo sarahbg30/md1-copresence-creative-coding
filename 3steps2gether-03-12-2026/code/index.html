@@ -41,7 +41,7 @@
   #loading-bird { position: fixed; left: 50%; top: 50%; z-index: 2; pointer-events: none;
     width: calc(22vmin * 176 / 216); height: 22vmin; margin: -11vmin 0 0 calc(-11vmin * 176 / 216);
     animation: bob 0.9s ease-in-out infinite alternate; will-change: transform, translate;
-    transition: translate 0.75s steps(6, end); }   /* follows the mouse in jumps */
+    transition: translate 0.75s steps(20, end); }   /* follows the mouse in small jumps */
   #loading-bird span { position: absolute; inset: 0; transform: scaleX(-1); opacity: 0;
     background: url(../resized-assets/background-assets/yellow-bird.png) no-repeat; background-size: 900% 100%;   /* the strip has 9 frames; the first 8 are used */
     animation: flap 1s linear infinite; will-change: opacity; }
@@ -179,22 +179,22 @@
           g.drawImage(strip, f * fw, 0, fw, fh, -w / 2, -h / 2, w, h);
           g.restore();
         };
-        const birdsGo = chosenAt ? progress(gone, 150, 800) : 0;
+        const birdsGo = chosenAt ? progress(gone, 50, 800) : 0;
         // The loading bird, now filtered, carries on following the mouse, in
-        // jumps: every 125 ms it goes a third of the way.
+        // small jumps: every 60 ms it goes a sixth of the way.
         const target = window.birdTarget || { x: 0, y: 0 };
         middle ??= { x: target.x, y: target.y };
-        if (now - middleHopAt > 125) {
+        if (now - middleHopAt > 60) {
           middleHopAt = now;
-          middle.x += (target.x - middle.x) / 3;
-          middle.y += (target.y - middle.y) / 3;
+          middle.x += (target.x - middle.x) / 6;
+          middle.y += (target.y - middle.y) / 6;
         }
         drawBird(W / 2 + middle.x - birdsGo * 1.3 * W, 0.5 * H + middle.y + hop(now, 800) * 0.5 * vmin - birdsGo * 0.15 * H, 22 * vmin, 0);
         // One bird per language, in from the right one after another.
         const size = Math.max(54, Math.min(16 * vmin, 130));
         LANGUAGES.forEach((_, i) => {
           const [sx, sy] = SPOTS[i], bh = size * SIZES[i];
-          const come = progress(shown - 2000 - i * 1000, 300, 7000);
+          const come = progress(shown - 2000 - i * 1000, 80, 7000);
           const x = lerp(1.15 * W + i * 30, sx / 100 * W, come) - birdsGo * 1.3 * W;
           const y = lerp(sy / 100 * H - 0.1 * H, sy / 100 * H, come) - birdsGo * 0.15 * H;
           drawBird(x, y + hop(now + i * 230, 900) * 0.3 * vmin, bh, i * 290);   // the bird hops, its button stays still
@@ -271,7 +271,7 @@
 <script src="../resized-assets/positions.js?v=2"></script>
 <script src="dreamcore-assets.js?v=4"></script>
 <script src="dreamcore-filter.js?v=4"></script>
-<script src="sketch.js?v=129"></script>
+<script src="sketch.js?v=130"></script>
 <script type="module" src="live.js?v=6"></script>
 </body>
 </html>

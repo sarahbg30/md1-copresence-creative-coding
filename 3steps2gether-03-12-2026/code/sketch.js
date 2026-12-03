@@ -159,7 +159,7 @@ const sprites = {};
 const RIDE = "bus-ride/", STOP = "bus-stop/", OTHER = "background-assets/";   // resized-assets is sorted into folders
 const TO_LOAD = [
   ["window", RIDE + "Window.png"], ["interior", RIDE + "InteriorBus.png"], ["seats", RIDE + "FrontSeats.png"],
-  ["coque", RIDE + "BusCoque.png"], ["road", OTHER + "road.png"],
+  ["coque", RIDE + "BusCoque.png"], ["road", OTHER + "road.png"], ["landscape", OTHER + "landscape.png"],
   ["cloud1", OTHER + "cloud1.png"], ["cloud2", OTHER + "cloud2.png"], ["cloud3", OTHER + "cloud3.png"], ["cloud4", OTHER + "cloud4.png"],
   ...["Blue", "Brown", "Orange"].flatMap(c => [[c + "Sitting", RIDE + c + "Sitting.png"], [c + "SittingFront", RIDE + c + "SittingFront.png"], [c + "Standing", RIDE + c + "Standing.png"]]),
   // The bus stop: shelter, sidewalk, and someone of each colour on the bench.
@@ -428,12 +428,13 @@ function drawLogs(g, now) {
   drawPane(g, pane(i === last ? i - 1 : i + 1), all, now);
 }
 
-// --- Outside: the road, the clouds and the birds ---------------------------------
+// --- Outside: the road, the landscape, the clouds and the birds ------------------
 // Everything outside moves in jumps, like a flipbook: each layer has a
 // `speed` (units per ms) and a `step` (ms between two jumps). The road and
 // the clouds seen through the windows follow `drive`, the clouds above
 // follow `sky` (see "Bus motion").
 const ROAD = { speed: 2 * W / 60000, step: 60000 / 360 };         // two tiles a minute, 6 jumps a second
+const LANDSCAPE = { speed: 0.3 * ROAD.speed, step: ROAD.step };   // far away: a third of the road's speed
 const SKY_CLOUDS = { speed: 0.0074, step: 500, scale: 0.7 };      // above the roof, at 70% size
 const WINDOW_CLOUDS = { speed: 0.0074, step: 500 };               // seen through the windows
 // One cloud drifts past in front of the bus every 25 to 50 s of driving.
@@ -547,6 +548,27 @@ function drawRoad(now) {
   pop();
 }
 
+// The landscape behind the road (background-assets/landscape.png, for now
+// grey hills): one bus-canvas-wide strip, the same at both ends, its foot
+// just under the road's top. It scrolls with the road, slower because it is
+// further away; through the windows it is the same landscape, in the same place.
+function drawLandscapeStrip(ctx, now, dx) {
+  const offset = moved(drive, LANDSCAPE) % W;
+  for (let n = 0; n < 5; n++) {
+    ctx.save();
+    ctx.translate(VIEW_W / 2 - 3 * W + n * W + offset + dx, 0);
+    paint(ctx, sprites.landscape, now);
+    ctx.restore();
+  }
+}
+function drawLandscape(now) {
+  push();
+  toView();
+  drawingContext.translate(0, BUS_TOP);
+  drawLandscapeStrip(drawingContext, now, 0);
+  pop();
+}
+
 // The birds.
 // Sarah's yellow bird (background-assets/yellow-bird.png), one strip of
 // 8 frames, 176 x 216 each, flapping at 8 frames a second. Now and then one
@@ -558,7 +580,7 @@ function drawRoad(now) {
 // are closer (a quarter).
 // At the stop, with nothing moving, the birds fly this much faster.
 const BIRD_AT_STOP = 4;
-const BIRD = { frames: 8, w: 176, h: 216, fps: 8, scale: 0.3, speed: 0.05, step: 500 };   // speed: units per ms
+const BIRD = { frames: 8, w: 176, h: 216, fps: 8, scale: 0.3, speed: 0.05, step: 80 };    // speed: units per ms; small jumps, nearly smooth
 const FRONT_BIRD = { scale: 0.42, speed: 0.07 };
 // When the view slides along the bus, the birds slide with it, the far ones
 // less than the near ones: 1 moves exactly like the bus.
@@ -742,8 +764,9 @@ function draw() {
 
   if (atStop()) { drawStop(now, t); drawButtons(now); return; }
 
-  drawRoad(now);
   drawSky(now);
+  drawLandscape(now);
+  drawRoad(now);
   moveBirds(now);
   push();
   toView();
@@ -821,6 +844,7 @@ function drawStop(now, t) {
   for (let n = Math.floor(stopX(0) / W) - 1; n * W < stopX(width); n++) {
     ctx.save();
     ctx.translate(n * W, ROAD_DOWN);
+    paint(ctx, sprites.landscape, now);   // behind the road
     drawRoadTile(ctx, n, bottom, now);
     ctx.restore();
   }
@@ -1014,6 +1038,7 @@ function drawBus(now) {
     drawCloudStrip(ctx, windowClouds, now);
     ctx.restore();
   }
+  drawLandscapeStrip(ctx, now, viewX.at(now));                // the hills, where they are outside
   drawBirds(ctx, now, "window", viewX.at(now), -BUS_TOP);   // outside, seen through the glass
   ctx.restore();
   paint(ctx, sprites.interior, now);
