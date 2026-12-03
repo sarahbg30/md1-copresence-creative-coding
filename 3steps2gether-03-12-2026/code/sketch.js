@@ -138,11 +138,17 @@ function joinLoop() {
 }
 
 // Only real people ride: no fake riders. The others are added from live.js.
-const ride = R.createRide({ now: 0, fakes: false });
-const me = R.you(ride);
-// Riding alone (not LIVE), the bus comes after 20 s: 10 s of the stop, then
-// 10 s with your card out. On the live bus joinLoop() sets the real time.
-ride.nextStopAt = 20000;
+// A new ride each time you play again (newRide), without reloading the page.
+let ride, me, boardedAt = -1;           // boardedAt: millis() when you got on
+function newRide() {
+  boardedAt = -1;
+  ride = R.createRide({ fakes: false });
+  me = R.you(ride);
+  // Riding alone (not LIVE), the bus comes after 20 s: 10 s of the stop, then
+  // 10 s with your card out. On the live bus joinLoop() sets the real time.
+  ride.nextStopAt = 20000;
+}
+newRide();
 
 // --- Loading the drawings --------------------------------------------------------
 // The drawings have no filter baked in. Each one is loaded, cut down to the
@@ -667,6 +673,11 @@ function start() {
     setTimeout(start, 100);
     return;
   }
+  begin();
+}
+
+// The ride starts: at the stop, with the welcome lines in your window.
+function begin() {
   ride.lang = lang();
   ride.stops = texts().stops;   // every stop is just "the bus stop"
   document.getElementById("loading-bird")?.remove();
@@ -677,7 +688,7 @@ function start() {
   lastMillis = millis();
   centreView(0, true);
   meX.set(standX(me.row) - DRAWN_ON[me.colour].stand, 0, true);
-  const things = R.ORDER.map(a => R.yourAction(a, lang()));
+  const things = CHECKLIST.map(a => lowerFirst(texts().kinds[a]));
   const todo = `${things.slice(0, -1).join(", ")} ${texts().and} ${things.at(-1)}`;
   write({ text: texts().welcome(R.who(me, lang()), ride.stops[0], busLine, todo), row: null, mine: true });
   write({ text: texts().ride3(ride.stops.at(-1)), row: null, mine: true });
@@ -721,6 +732,8 @@ function draw() {
     if (line.stop) { stoppedUntil = t + STOP_PAUSE * SPEED; }
   }
   centreView(now);
+  if (me.where === "bus" && boardedAt < 0) boardedAt = now;
+  if (passOpen && me.where === "bus" && passOpenedAt < boardedAt) openPass(false);   // opened at the stop
   const stopped = ride.over || (!atStop() && t < stoppedUntil);   // at the bus stop the sky always drifts
   if (!stopped) {
     drive += now - lastMillis;
@@ -948,10 +961,10 @@ function cardPrintPicture() {
   font("bold", 22); g.fillText(texts().checklist, mid, y);
   y += 30;
   g.textAlign = "left";
-  for (const a of R.ORDER) {
+  for (const a of CHECKLIST) {
     g.strokeStyle = CARD_INK; g.lineWidth = 1.5;
     g.strokeRect(left + 2, y - 13, 14, 14);             // an empty box to tick
-    const thing = R.yourAction(a, lang()).toUpperCase(), order = " " + texts().orders[a];
+    const thing = texts().kinds[a].toUpperCase(), order = " " + texts().orders[a];
     let px = 15;
     font("bold", px);
     const fits = () => { font("bold", px); const w = g.measureText(thing).width; font("", px); return w + g.measureText(order).width < right - left - 26; };
@@ -979,8 +992,13 @@ function cardPrintPicture() {
   return cardPrint = DreamAssets.filterCanvas(c, 1, true);
 }
 // The pass also opens with its button (top left), at the stop and on the
-// bus, and closes when you press it again.
+// bus, and closes when you press it again. Opened at the stop, it goes
+// away by itself when you get on the bus.
 let passOpen = false, passOpenedAt = -1e9;
+function openPass(open) {
+  passOpen = open;
+  passOpenedAt = millis();
+}
 function passButton() {
   const size = checklistSize();
   const label = texts().pass;
@@ -990,7 +1008,7 @@ function passButton() {
   const next = checklistShown() ? checklistButton() : null;   // to the right of the checklist
   const x = next ? next.x + next.w + 1.5 * PCT : checklistLeft();
   return { id: "pass", x, y: 1.5 * PCT, w: textWidth(label) + 4.8 * PCT, h: size + 1 * PCT, label, size, enabled: true, tilt: 1,
-    do: () => { passOpen = !passOpen; passOpenedAt = millis(); } };
+    do: () => openPass(!passOpen) };
 }
 
 function drawCard(ctx, now, t) {
@@ -1357,13 +1375,17 @@ function drawRoute(now, t) {
 // Pressing it opens the list under it, in a hand-drawn note like the
 // buttons, and pressing it again closes it. Each thing gets a tick when
 // you've done it.
+// Each thing is written as what kind it is: "Something fun" (the 67),
+// "Something gross" (burp), "Something sweet" (bubbles), in that order.
+const CHECKLIST = Object.keys(BusTexts.en.kinds);
+const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
 let checklistOpen = false;
 const checklistShown = () => me.where === "bus" || ride.over;
 const checklistLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
 const checklistSize = () => (touchScreen() ? 2.6 : 2) * PCT;
 function checklistButton() {
   const size = checklistSize();
-  const label = `${texts().checklist} ${me.done.length}/${R.ORDER.length}`;
+  const label = `${texts().checklist} ${me.done.length}/${CHECKLIST.length}`;
   textFont(FONT);
   textStyle(BOLD);
   textSize(size);
@@ -1376,7 +1398,7 @@ function drawChecklist(now) {
   if (!checklistShown() || !checklistOpen) return;
   const size = checklistSize(), gap = size * 1.45;
   const under = checklistButton();
-  const things = R.ORDER.map(a => ({ text: R.yourAction(a, lang()), done: me.done.includes(a) }));
+  const things = CHECKLIST.map(a => ({ text: texts().kinds[a], done: me.done.includes(a) }));
   push();
   toView();
   textFont(FONT);
@@ -1487,8 +1509,23 @@ function doable(now) {
   return [...can.filter(a => !me.done.includes(a)), ...can.filter(a => me.done.includes(a))];
 }
 
+// Play again: a new ride from the bus stop, with your pass already out. The
+// drawings and your language stay, so nothing loads again.
+function playAgain() {
+  newRide();
+  others.clear();                        // the live riders come back on the new ride
+  sentState = "";
+  logs.actions = []; logs.mixes = []; fresh = null;
+  walkers.clear();
+  shownWindow = -1;
+  stoppedUntil = 0;
+  checklistOpen = false;
+  openPass(true);
+  begin();
+}
+
 function pressAction() {
-  if (ride.over) { location.reload(); return; }
+  if (ride.over) { playAgain(); return; }
   const action = doable(millis())[0];
   if (!action) return;
   const lines = R.act(ride, clock(), action);
