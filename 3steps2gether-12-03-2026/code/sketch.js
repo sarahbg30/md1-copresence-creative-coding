@@ -43,7 +43,7 @@ const lang = () => window.LANG || "en";
 const texts = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts.js
 
 // --- Colours (index.html has the same ones as CSS variables) ---------------------
-const SKY_BLUE = "#090088";       // behind everything (?sky lets you try others: window.skyColour)
+const SKY_BLUE = "#5cc9ff";       // behind everything (?sky lets you try others: window.skyColour)
 const CLOUD_BLUE = "#7896ff";     // the clouds are tinted halfway to this blue (CLOUD_TINT)
 const CLOUD_TINT = 0.5;
 const INK = "#676b6e";            // outlines: the route, the buttons
@@ -144,8 +144,10 @@ function joinLoop() {
 // Only real people ride: no fake riders. The others are added from live.js.
 // A new ride each time you play again (newRide), without reloading the page.
 let ride, me, boardedAt = -1;           // boardedAt: millis() when you got on
+let passSeen = false;   // you've opened your pass this ride: at the stop you know your own name
 function newRide() {
   boardedAt = -1;
+  passSeen = false;
   ride = R.createRide({ fakes: false });
   me = R.you(ride);
   // Riding alone (not LIVE), the bus comes after 20 s. On the live bus
@@ -363,10 +365,14 @@ const pane = n => {
   return { x: l, y: 125, w: r - l, h: 290 - 125 };
 };
 function write(line) {
+  if (line.stop) return;   // "Bus stop.": the pass already shows the stops
   const log = line.kind === "mix" ? logs.mixes : logs.actions;
   log.push(line);
   if (log.length > KEEP) log.shift();
   line.at = millis();
+  // The window it comes out of on the ribbon, fixed now so it doesn't jump
+  // when people walk: the one it's about, or yours.
+  line.win = line.row != null ? windowOf(line.row) : me?.where === "bus" ? windowOf(me.row) : 1;
   fresh = line;
 }
 
@@ -457,6 +463,250 @@ function drawLogs(g, now) {
   const i = shownWindow, last = WINDOWS.length - 1;
   const all = [...logs.actions, ...logs.mixes].sort((a, b) => a.at - b.at).slice(-KEEP);
   drawPane(g, pane(i === last ? i - 1 : i + 1), all, now);
+}
+
+// The newest line also goes round and round the bus's orange ribbon (a try),
+// like on a conveyor belt: towards the back along one orange line, round the
+// loop at the back, towards the front along the other, round the loop at the
+// front, and again, going straight through where the lines cross. The letters are never upside down. The letters
+// stand on the line and turn with it; the line is written once: it comes out under the
+// window of the one it's about and goes all the way round to the front. Words in ink, names in their colours with a black outline
+// (like on the windows). It moves in jumps, like the rest.
+// The ribbon, traced on the bus drawing ([x, y], every 20 units): one orange
+// line from the loop at the front to the loop at the back, then the other one
+// back, each followed straight through the places where the two cross.
+const RIBBON_PATH = [
+  [306, 393], [320, 366], [340, 362], [360, 359], [380, 356], [400, 354], [420, 353], [440, 353], [460, 355],
+  [480, 359], [500, 367], [520, 378], [540, 390], [560, 394], [580, 393], [600, 392], [620, 389], [640, 383],
+  [660, 372], [680, 365], [700, 359], [720, 357], [740, 358], [760, 360], [780, 362], [800, 364], [820, 364],
+  [840, 362], [860, 361], [880, 362], [900, 362], [920, 363], [940, 362], [960, 362], [980, 361],
+  [1000, 359], [1020, 359], [1040, 359], [1060, 359], [1080, 359], [1100, 359], [1120, 358], [1140, 358],
+  [1160, 358], [1180, 358], [1200, 358], [1220, 360], [1240, 360], [1260, 361], [1280, 362], [1300, 363],
+  [1320, 364], [1340, 364], [1360, 364], [1380, 365], [1400, 366], [1420, 366], [1440, 365], [1460, 364],
+  [1480, 365], [1500, 366], [1520, 366], [1540, 366], [1560, 366], [1580, 366], [1600, 366], [1620, 365],
+  [1640, 364], [1660, 362], [1680, 360], [1700, 359], [1720, 358], [1740, 359], [1760, 359], [1780, 359],
+  [1800, 359], [1820, 360], [1840, 361], [1860, 362], [1880, 362], [1900, 361], [1920, 361], [1940, 363],
+  [1960, 365], [1980, 367], [2000, 368], [2020, 367], [2040, 367], [2060, 366], [2080, 366], [2100, 367],
+  [2120, 368], [2140, 370], [2160, 374], [2180, 376], [2200, 378], [2220, 379], [2240, 381], [2260, 382],
+  [2280, 381], [2300, 379], [2320, 381], [2340, 384], [2360, 390], [2380, 393], [2400, 390], [2420, 385],
+  [2440, 380], [2466, 400], [2440, 420], [2420, 423], [2400, 417], [2380, 410], [2360, 402], [2340, 402],
+  [2320, 403], [2300, 402], [2280, 401], [2260, 399], [2240, 397], [2220, 395], [2200, 393], [2180, 391],
+  [2160, 390], [2140, 389], [2120, 388], [2100, 388], [2080, 387], [2060, 387], [2040, 386], [2020, 384],
+  [2000, 385], [1980, 384], [1960, 383], [1940, 381], [1920, 379], [1900, 378], [1880, 378], [1860, 378],
+  [1840, 378], [1820, 378], [1800, 377], [1780, 375], [1760, 374], [1740, 375], [1720, 377], [1700, 380],
+  [1680, 382], [1660, 384], [1640, 384], [1620, 385], [1600, 385], [1580, 386], [1560, 387], [1540, 388],
+  [1520, 388], [1500, 387], [1480, 386], [1460, 384], [1440, 382], [1420, 382], [1400, 382], [1380, 382],
+  [1360, 382], [1340, 382], [1320, 384], [1300, 385], [1280, 385], [1260, 386], [1240, 386], [1220, 386],
+  [1200, 386], [1180, 385], [1160, 384], [1140, 382], [1120, 381], [1100, 381], [1080, 381], [1060, 381],
+  [1040, 382], [1020, 383], [1000, 385], [980, 386], [960, 387], [940, 387], [920, 386], [900, 385],
+  [880, 384], [860, 384], [840, 383], [820, 382], [800, 382], [780, 382], [760, 383], [740, 384], [720, 385],
+  [700, 385], [680, 380], [660, 376], [640, 368], [620, 361], [600, 357], [580, 357], [560, 360], [540, 365],
+  [520, 371], [500, 371], [480, 372], [460, 371], [440, 372], [420, 376], [400, 383], [380, 393], [360, 406],
+  [340, 415], [320, 413]];
+const RIBBON = {
+  size: 22,                  // letter size, like the story on the windows
+  speed: 0.06, step: 33,     // units per ms along the ribbon; ms between two (small) jumps
+};
+// How the line comes out of the window, as a hook: from low inside the window
+// it rises, arcs over, then comes down onto the ribbon ([x, y] from the point
+// of the ribbon under the window, on the bus drawing; rounded off like the
+// ribbon). OUT_FADE: how far it takes to appear, inside the window.
+const OUT_HOOK = [[-110, -40], [-110, -90], [-100, -118], [-75, -130], [-35, -130], [-10, -118], [0, -90], [0, -30]];
+const OUT_FADE = 25;
+function hookPath(ex, ey) {
+  let pts = [...OUT_HOOK.map(([x, y]) => [ex + x, ey + y]), [ex, ey]];
+  for (let k = 0; k < 2; k++) {
+    pts = [pts[0], ...pts.slice(0, -1).flatMap((p, i) => {
+      const q = pts[i + 1];
+      return [[0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]];
+    }), pts.at(-1)];
+  }
+  const at = [0];
+  for (let i = 1; i < pts.length; i++) at.push(at[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const length = at.at(-1);
+  // The point `back` before the end of the hook (where it meets the ribbon).
+  const point = back => {
+    const d = Math.max(0, length - back);
+    let i = 1;
+    while (i < pts.length - 1 && at[i] < d) i++;
+    const f = (d - at[i - 1]) / (at[i] - at[i - 1] || 1);
+    return [pts[i - 1][0] + f * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + f * (pts[i][1] - pts[i - 1][1])];
+  };
+  return { length, point };
+}
+const ON_LINE = 3;           // how far off the line's middle the letters stand (on its edge)
+// Evened out (each point's height the average of its neighbours', so the
+// little bumps of the hand-drawn line go), then rounded off (corners cut three
+// times), so the letters glide without wobbling.
+const RIBBON_EVEN = 4;   // how many neighbours on each side
+const RIBBON_SMOOTH = (() => {
+  const n = RIBBON_PATH.length;
+  let pts = RIBBON_PATH.map(([x], i) => {
+    let sum = 0;
+    for (let k = -RIBBON_EVEN; k <= RIBBON_EVEN; k++) sum += RIBBON_PATH[(i + k + n) % n][1];
+    return [x, sum / (2 * RIBBON_EVEN + 1)];
+  });
+  for (let k = 0; k < 3; k++) {
+    pts = pts.flatMap((p, i) => {
+      const q = pts[(i + 1) % pts.length];
+      return [[0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]], [0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]];
+    });
+  }
+  return pts;
+})();
+// The path's length at each point, and the point (and its direction) at a
+// distance `d` along it, going round.
+const RIBBON_AT = RIBBON_SMOOTH.reduce((at, p, i) => {
+  const q = RIBBON_SMOOTH[(i + 1) % RIBBON_SMOOTH.length];
+  at.push(at[i] + Math.hypot(q[0] - p[0], q[1] - p[1]));
+  return at;
+}, [0]);
+const RIBBON_LENGTH = RIBBON_AT.pop();
+// RIBBON_TOP: how many points the line going to the back has (the line coming back comes after).
+const RIBBON_TOP = RIBBON_SMOOTH.findIndex((p, i) => i > 0 && p[0] < RIBBON_SMOOTH[i - 1][0]) - 1;
+const TIP_FADE = 60;   // how long (along the ribbon) a line takes to fade out before the front loop's tip
+// The piece of the path `d` falls in (found by halving: the path has many points).
+function ribbonSegment(d) {
+  let lo = 0, hi = RIBBON_AT.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (RIBBON_AT[mid] <= d) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+// How far along the ribbon (on the line going to the back) it passes under x.
+function ribbonUnder(x) {
+  let best = 0;
+  for (let i = 1; i < RIBBON_TOP; i++)
+    if (Math.abs(RIBBON_SMOOTH[i][0] - x) < Math.abs(RIBBON_SMOOTH[best][0] - x)) best = i;
+  return RIBBON_AT[best];
+}
+function ribbonIndex(d) {
+  d = ((d % RIBBON_LENGTH) + RIBBON_LENGTH) % RIBBON_LENGTH;
+  const i = ribbonSegment(d);
+  return i;
+}
+function ribbonAt(d) {
+  d = ((d % RIBBON_LENGTH) + RIBBON_LENGTH) % RIBBON_LENGTH;
+  const i = ribbonSegment(d);
+  const p = RIBBON_SMOOTH[i], q = RIBBON_SMOOTH[(i + 1) % RIBBON_SMOOTH.length];
+  const f = (d - RIBBON_AT[i]) / ((RIBBON_AT[i + 1] ?? RIBBON_LENGTH) - RIBBON_AT[i]);
+  return { x: p[0] + f * (q[0] - p[0]), y: p[1] + f * (q[1] - p[1]) };
+}
+// Which way the ribbon goes at `d`: from a little behind to a little ahead, so
+// a letter turns gently even where the line bends.
+const TURN_SPAN = 30;
+function ribbonAngle(d) {
+  const a = ribbonAt(d - TURN_SPAN), b = ribbonAt(d + TURN_SPAN);
+  return Math.atan2(b.y - a.y, b.x - a.x);
+}
+// Where on the ribbon a line from window `win` comes down onto it.
+function exitOf(win) {
+  win = Math.max(1, win);
+  return ribbonUnder((WINDOWS[win] + (WINDOWS[win + 1] ?? WINDOWS[win] + 302)) / 2);
+}
+// Several lines can be on the ribbon at once, each going its own tour, and
+// they never pile up on each other. The ribbon is a conveyor: everything on
+// it moves at the same speed, so each line keeps its own place on it (`spot`:
+// where its end is, minus how far the ribbon has moved). A new line waits in
+// its window (line.go: when it starts) until its place is free of the others,
+// with RIBBON_GAP between them.
+const RIBBON_GAP = 2 * RIBBON.size;
+function drawRibbon(now) {
+  const all = [...logs.actions, ...logs.mixes].sort((a, b) => a.at - b.at);
+  if (!all.length) return;
+  push();
+  toBus(window, now);
+  textFont(FONT);
+  textStyle(BOLD);
+  textSize(RIBBON.size);
+  const placed = [];
+  for (const line of all) {
+    if (line.go === undefined) {
+      line.along = textWidth(line.text + " ");
+      const out = ribbonAt(exitOf(line.win));
+      const start = exitOf(line.win) - line.along - hookPath(out.x, out.y).length;   // its spot, if it went at 0
+      let spot = start - RIBBON.speed * line.at;
+      for (let moved = true; moved;) {                            // behind whoever is in the way
+        moved = false;
+        for (const o of placed)
+          if (spot < o.spot + o.along + RIBBON_GAP && spot + line.along + RIBBON_GAP > o.spot) {
+            spot = o.spot - line.along - RIBBON_GAP; moved = true;
+          }
+      }
+      line.spot = spot;
+      line.go = (start - spot) / RIBBON.speed;
+    }
+    placed.push(line);
+    drawRibbonLine(line, now);
+  }
+  pop();
+}
+function drawRibbonLine(line, now) {
+  const ctx = drawingContext, size = RIBBON.size;
+  // Where each letter is along the line, and its colours.
+  const letters = [];
+  let along = 0;
+  for (const word of line.text.split(" ")) {
+    const nameFill = nameColour(word);
+    for (const letter of word) {
+      const lw = textWidth(letter);
+      letters.push({ letter, lw, at: along + lw / 2, nameFill });
+      along += lw;
+    }
+    along += textWidth(" ");
+  }
+  // It comes out of the window of whoever it's about (yours when it's about
+  // no one): up from low in the window, over in a hook, down onto the ribbon,
+  // then along it.
+  const exit = exitOf(line.win);
+  const out = ribbonAt(exit), hook = hookPath(out.x, out.y);
+  const since = now - line.go;
+  const crawl = t => DreamAssets.inJumps(Math.max(0, t), RIBBON.step) * RIBBON.speed;
+  const tail = crawl(since) - along - hook.length;                // where the end of the line is, from the exit (it starts all inside the window)
+
+  const left = viewX.at(now) - 2 * size, right = viewX.at(now) + VIEW_W + 2 * size;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";   // the letters stand on the line
+  ctx.lineJoin = "round";
+  ctx.lineWidth = size * 0.16;
+  // Coming back along the bottom line it's written the other way round, so it
+  // still reads from left to right: it turns round in the loop at the back
+  // (staying there, the letters swapping), and fades out in the loop at the front.
+  const middle = exit + tail + along / 2;
+  const back = tail + along / 2 > 0 && ribbonIndex(middle) >= RIBBON_TOP;   // (still coming out: not back yet)
+  // It always finishes its tour: to the back, round, back to the front, where
+  // it fades out in the front loop and is gone.
+  const toEnd = RIBBON_LENGTH - middle;                           // from the front tip, where its tour ends
+  const shown = Math.min(1, Math.max(0, (toEnd - along / 2) / TIP_FADE));
+  if (shown <= 0) return;
+  for (const l of letters) {
+    const offset = back ? along - l.at : l.at;                    // from the end of the body
+    const rel = tail + offset;                                    // past the exit
+    if (rel < -hook.length) continue;                             // not out yet
+    let x, y, angle, appear = 1;
+    if (rel < 0) {                                                // on the hook, coming out of the window
+      [x, y] = hook.point(-rel);
+      const [ax, ay] = hook.point(-rel + 6), [bx, by] = hook.point(-rel - 6);
+      angle = Math.atan2(by - ay, bx - ax);
+      appear = Math.min(1, (hook.length + rel) / OUT_FADE);
+    } else { const on = ribbonAt(exit + rel); x = on.x; y = on.y; angle = ribbonAngle(exit + rel); }
+    if (x < left || x > right) continue;                          // only what you can see
+    const ink = color(l.nameFill ?? TEXT_INK);
+    ink.setAlpha(255 * shown * appear);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.cos(angle) < -0.01 ? angle + Math.PI : angle);   // never upside down
+    if (l.nameFill) {                                             // the outline first, so it stays around the letters
+      const edge = color(NAME_OUTLINE);
+      edge.setAlpha(255 * shown * appear);
+      ctx.strokeStyle = edge.toString();
+      ctx.strokeText(l.letter, 0, -ON_LINE);
+    }
+    ctx.fillStyle = ink.toString();
+    ctx.fillText(l.letter, 0, -ON_LINE);
+    ctx.restore();
+  }
 }
 
 // --- Outside: the road, the landscape, the clouds and the birds ------------------
@@ -669,6 +919,79 @@ function drawBirds(ctx, now, kind, ox = 0, oy = 0) {
   }
 }
 
+// --- The weather ----------------------------------------------------------------
+// Some rides it rains or snows, in front of everything outside and the bus.
+// On the live bus everyone on the same stretch of the timetable gets the same
+// weather (it changes every WEATHER_SPELL of the shared clock); riding alone,
+// it's picked at random. ?weather=rain, snow or clear tries one.
+const WEATHERS = ["clear", "clear", "clear", "rain", "rain", "snow"];   // one in two rides clear
+const WEATHER_SPELL = 10 * 60000;
+const RAIN = { count: 60, speed: [0.45, 0.65], drift: 0.15, step: 80 };    // units per ms down, sideways per unit down
+const SNOW = { count: 45, speed: [0.03, 0.05], sway: 10, step: 120 };     // how far a flake sways (units)
+const WEATHER_RES = 2;
+let weather = "clear";
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function pickWeather() {
+  const asked = query.get("weather");
+  if (WEATHERS.includes(asked)) return asked;
+  const n = LIVE ? Math.floor(routeStopAt(boardStop) / WEATHER_SPELL) : Math.floor(Math.random() * 1e6);
+  return WEATHERS[Math.floor(hash(n) * WEATHERS.length)];
+}
+// A raindrop (a pale streak) and a snowflake (a soft dot), drawn once and
+// put through the filter like everything else.
+let dropPic = null, flakePic = null;
+function weatherPictures() {
+  if (dropPic) return;
+  const make = (w, h, paint) => {
+    const c = document.createElement("canvas");
+    c.width = w * WEATHER_RES; c.height = h * WEATHER_RES;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.scale(WEATHER_RES, WEATHER_RES);
+    paint(g);
+    return { ...DreamAssets.filterCanvas(c, WEATHER_RES, true), w, h };
+  };
+  dropPic = make(6, 34, g => {
+    g.strokeStyle = "rgba(240, 244, 255, 0.5)";
+    g.lineWidth = 2.4;
+    g.lineCap = "round";
+    g.beginPath(); g.moveTo(3, 3); g.lineTo(3, 31); g.stroke();
+  });
+  flakePic = make(14, 14, g => {
+    const grad = g.createRadialGradient(7, 7, 0, 7, 7, 7);
+    grad.addColorStop(0, "rgba(255, 255, 255, 1)");
+    grad.addColorStop(0.55, "rgba(255, 255, 255, 0.9)");
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 14, 14);
+  });
+}
+// Each drop or flake has its own place, speed and size (from hash, so it's
+// the same every frame) and loops down the whole screen, in jumps.
+function drawWeather(now) {
+  if (weather === "clear") return;
+  weatherPictures();
+  const rain = weather === "rain", L = rain ? RAIN : SNOW, pic = rain ? dropPic : flakePic;
+  const left = screenLeft(), top = -viewTop / zoom;
+  const spanW = screenRight() - left + 100, spanH = (height - viewTop) / zoom - top + 60;
+  const time = DreamAssets.inJumps(now, L.step), f = DreamAssets.frame(pic, now);
+  const ctx = drawingContext;
+  push();
+  toView();
+  for (let i = 0; i < L.count; i++) {
+    const v = L.speed[0] + hash(i * 3 + 1) * (L.speed[1] - L.speed[0]);
+    const fall = (hash(i * 3 + 2) * spanH + v * time) % spanH;
+    let x = hash(i * 3) * spanW + (rain ? L.drift * fall : L.sway * Math.sin(time / 900 + i));
+    x = ((x % spanW) + spanW) % spanW + left - 50;
+    const y = top - 30 + fall, size = 0.6 + 0.5 * hash(i * 3 + 7);
+    ctx.save();
+    ctx.translate(x, y);
+    if (rain) ctx.rotate(-Math.atan(L.drift));
+    ctx.drawImage(f, -pic.w * size / 2, -pic.h * size / 2, pic.w * size, pic.h * size);
+    ctx.restore();
+  }
+  pop();
+}
+
 // --- The driver ------------------------------------------------------------------
 // Driver.png and Volant.png (the steering wheel) are drawn on a 6307 x 1462
 // canvas, the bus canvas at 2.48 times the size. They were cut down to their
@@ -729,7 +1052,7 @@ function start() {
   begin();
 }
 
-// The ride starts: at the stop, with the welcome lines in your window.
+// The ride starts: at the stop.
 function begin() {
   ride.lang = lang();
   ride.stops = texts().stops;   // every stop is just "the bus stop"
@@ -737,13 +1060,11 @@ function begin() {
   routePicture(0); markerPicture();   // and the route map, before the bus
   t0 = performance.now();
   if (LIVE) joinLoop();
+  weather = pickWeather();
   lastMillis = millis();
   centreView(0, true);
   meX.set(standX(me.row) - DRAWN_ON[me.colour].stand, 0, true);
-  const things = CHECKLIST.map(a => lowerFirst(texts().kinds[a]));
-  const todo = `${things.slice(0, -1).join(", ")} ${texts().and} ${things.at(-1)}`;
-  write({ text: texts().welcome(R.who(me, lang()), ride.stops[0], busLine, todo), row: null, mine: true });
-  write({ text: texts().ride3(ride.stops.at(-1)), row: null, mine: true });
+  // No welcome lines: your pass already says who you are and where you ride.
   ready = true;
 }
 
@@ -767,6 +1088,27 @@ function shadowPicture() {
   ctx.translate(-10000 / s, 0);
   ctx.fill(new Path2D(SHADOW));
   return c;
+}
+
+// A soft round shadow on the ground, drawn once, in the colour of the bus's
+// shadow; laid under the shelter's feet and under the people at the stop.
+let blobPic = null;
+function blobPicture() {
+  if (blobPic) return blobPic;
+  const c = document.createElement("canvas");
+  c.width = 200; c.height = 60;
+  const ctx = c.getContext("2d");
+  ctx.shadowColor = "rgba(22, 33, 58, 0.4)";
+  ctx.shadowBlur = 9;
+  ctx.shadowOffsetX = 10000;
+  ctx.beginPath();
+  ctx.ellipse(100 - 10000, 30, 84, 16, 0, 0, 2 * Math.PI);
+  ctx.fill();
+  return blobPic = c;
+}
+// A shadow `w` wide, its middle at (x, y).
+function drawBlob(ctx, x, y, w) {
+  ctx.drawImage(blobPicture(), x - w / 2, y - w * 0.15, w, w * 0.3);
 }
 
 function draw() {
@@ -805,11 +1147,13 @@ function draw() {
   pop();
   drawShadow(now);
   drawBus(now);
+  drawRibbon(now);
   push();
   toView();
   drawFrontCloud(drawingContext, now);
   drawBirds(drawingContext, now, "front");
   pop();
+  drawWeather(now);
   drawRoute(now, t);   // the bus's way, above it: stops passed filled in
   drawChecklist(now);
   drawCard(drawingContext, now);   // when you open your pass
@@ -830,11 +1174,21 @@ function draw() {
 // own canvas, its top just under the sidewalk.
 const STOP_LIFT = 105, ROAD_DOWN = 150;
 const STOP_SCALE = 0.9, STOP_CX = 1342;   // 1342: the middle of the shelter (818 to 1867)
-// Where the one who doesn't fit on the bench stands, under the shelter: x is
-// the centre of their feet, feet a little below the top of the sidewalk there
-// (543). And how much bigger than on the bus (the bench people are bigger too).
-const STAND = [{ x: 960, feet: 556 }], STAND_SCALE = 1.21;
+// Where the ones who don't fit on the bench stand, in the order the spots fill
+// up: x is the centre of their feet, feet a little below the top of the
+// sidewalk (543), or lower for the front row. A crowd covers the board last.
+// And how much bigger than on the bus (the bench people are bigger too).
+const STAND = [{ x: 960, feet: 556 }, { x: 1060, feet: 584 }, { x: 865, feet: 584 }, { x: 1385, feet: 586 },
+  { x: 1150, feet: 560 }, { x: 1250, feet: 588 }, { x: 1750, feet: 588 }, { x: 1565, feet: 590 }], STAND_SCALE = 1.21;
+// The ones standing, each with their spot, back row first so the front row covers it.
+const standers = bench => stopLine().filter(r => !bench.includes(r)).slice(0, STAND.length)
+  .map((r, j) => ({ r, at: STAND[j] })).sort((a, b) => a.at.feet - b.at.feet);
 const BENCH = [1443, 1550, 1664];            // left edge of each seat on the bench
+// Where shadows go on the ground: under each foot of the shelter ([x, y of the
+// foot's bottom, width]), under the people on the bench (the middle of their
+// feet, from the seat's left edge; on the ground below them), and under the one standing.
+const SHELTER_FEET = [[890, 570, 210], [1125, 548, 160], [1400, 533, 160], [1838, 523, 180]];   // a little right of each foot, the light coming from the left
+const SEAT_FEET = 66, SEAT_SHADOW_Y = 530;
 // The shelter's blue board (1141 to 1347, 228 to 373): its middle, and the
 // width and height the words fit in.
 const BOARD = { x: 1244, y: 300, w: 180, h: 125 };
@@ -882,29 +1236,37 @@ function drawStop(now, t) {
     ctx.restore();
   }
   paint(ctx, sprites.StopGround, now);
+  // Shadows on the ground: under the shelter's feet, and under the people.
+  for (const [x, y, w] of SHELTER_FEET) drawBlob(ctx, x, y, w);
+  const bench = benchRiders();
+  bench.forEach((r, j) => drawBlob(ctx, BENCH[j] + SEAT_FEET, SEAT_SHADOW_Y, 90));
+  standers(bench).forEach(({ at }) => drawBlob(ctx, at.x, at.feet, 110));
   paint(ctx, sprites.StopShelter, now);
   const board = boardPicture();
   if (board) ctx.drawImage(DreamAssets.frame(board, now), BOARD.x - BOARD.w / 2, BOARD.y - BOARD.h / 2, BOARD.w, BOARD.h);
   // Everyone at the stop, left to right, with where their head is, so the ones
   // next to you can show their names.
   const people = [];
-  const bench = benchRiders();
-  stopLine().filter(r => !bench.includes(r)).slice(0, STAND.length).forEach((r, j) => {
+  const standing = standers(bench);
+  const stand = ({ r, at }) => {
     const s = sprites[FILE[r.colour] + "Standing"];
     ctx.save();
-    ctx.translate(STAND[j].x, STAND[j].feet);
+    ctx.translate(at.x, at.feet);
     ctx.scale(STAND_SCALE, STAND_SCALE);
     ctx.drawImage(DreamAssets.frame(s, now), -s.w / 2, -s.h, s.w, s.h);
     ctx.restore();
-    people.push({ r, x: STAND[j].x, y: STAND[j].feet - s.h * STAND_SCALE });
-  });
+    people.push({ r, x: at.x, y: at.feet - s.h * STAND_SCALE });
+  };
+  standing.filter(p => p.at.feet < 570).forEach(stand);       // the back row, beside the bench
   bench.forEach((r, j) => {
     const s = sprites[FILE[r.colour] + "Stop"];
     paint(ctx, s, now, BENCH[j] - s.x);
     people.push({ r, x: BENCH[j] + s.w / 2, y: s.y });
   });
-  // Strangers at the stop: no names yet, everyone is only a question mark.
-  people.forEach(p => { p.near = true; p.label = "?"; });
+  standing.filter(p => p.at.feet >= 570).forEach(stand);      // the front row, in front of everyone
+  // Strangers at the stop: no names yet, everyone is only a question mark,
+  // except you once you've read your name on your pass.
+  people.forEach(p => { p.near = true; p.label = p.r === me && passSeen ? null : "?"; });
   drawNames(ctx, now, people, 34);
   pop();
 
@@ -913,13 +1275,14 @@ function drawStop(now, t) {
   drawFrontCloud(ctx, now);
   drawBirds(ctx, now, "front");
   pop();
+  drawWeather(now);
   drawCard(ctx, now);
 }
 
 // "Welcome to the bus stop" (texts.js board), written on the blue board in
-// paper colour, as big as fits, wrapped over a few lines. Drawn through the
+// paper colour, BOARD_TEXT big (smaller if it doesn't fit), wrapped over a few lines. Drawn through the
 // filter once per language, BOARD_RES pixels per stop unit.
-const BOARD_RES = 3;
+const BOARD_RES = 3, BOARD_TEXT = 24;   // the biggest the letters get, in stop units
 let boardText = null;
 function boardPicture() {
   if (boardText?.lang === lang()) return boardText;
@@ -942,7 +1305,7 @@ function boardPicture() {
     }
     return lines;
   };
-  let px = 40, lines = linesAt(px);
+  let px = BOARD_TEXT, lines = linesAt(px);
   while (px > 14 && (lines.length * px * 1.1 > BOARD.h || lines.some(l => g.measureText(l).width > BOARD.w))) lines = linesAt(--px);
   lines.forEach((l, i) => g.fillText(l, BOARD.w / 2, BOARD.h / 2 + (i - (lines.length - 1) / 2) * px * 1.1));
   return boardText = { lang: lang(), ...DreamAssets.filterCanvas(c, BOARD_RES, true) };
@@ -1040,13 +1403,12 @@ let passOpen = false, passOpenedAt = -1e9;
 function openPass(open) {
   passOpen = open;
   passOpenedAt = millis();
+  if (open) passSeen = true;
   turnX = turnY = 0;   // it opens the right way up
 }
 function passButton() {
   const h = checklistSize() * ICON_BUTTON;
-  const next = checklistShown() ? checklistButton() : null;   // to the right of the checklist
-  const x = next ? next.x + next.w + 1.5 * PCT : checklistLeft();
-  return { id: "pass", x, y: 1.5 * PCT, w: h * 1.35, h, icon: drawPassIcon, enabled: true, tilt: 1,
+  return { id: "pass", key: "P", x: iconsLeft(), y: 1.5 * PCT, w: h * 1.35, h, icon: drawPassIcon, enabled: true, tilt: 1,
     do: () => openPass(!passOpen) };
 }
 // Your pass itself, very small.
@@ -1395,7 +1757,7 @@ function drawFrost(now, a, b) {
   FRONT_GLASS.forEach(([px, py]) => g.vertex(px, py));
   g.endShape(CLOSE);
 
-  drawLogs(g, now);
+  // (The story is no longer written on the windows: it goes round the ribbon, drawRibbon.)
 
   // The hole: fully clear inside your window, fading out at its edges.
   const l = holeL.at(now), r = holeR.at(now);
@@ -1496,14 +1858,19 @@ const CHECKLIST = Object.keys(BusTexts.en.kinds);
 const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
 let checklistOpen = false;
 const checklistShown = () => me.where === "bus" || ride.over;
-const checklistLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
+const iconsRight = () => Math.min(VIEW_W - 1.5 * PCT, screenRight() - 1.5 * PCT);
+const iconsLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
 const checklistSize = () => (touchScreen() ? 2.6 : 2) * PCT;
 // The checklist and pass buttons are pictures, not words: ICON_BUTTON times
 // the size of the words is their height.
 const ICON_BUTTON = 2.6;
+// On a computer, the key for each (P, L) is drawn beside it as a little
+// keyboard key, this big: right of the pass (top left corner), left of the
+// checklist (top right corner). The checklist opens below its button.
+const KEY_HINT = 2 * VIEW_W / 100, KEY_CAP = 3.4 * VIEW_W / 100;   // the letter, and the key around it
 function checklistButton() {
   const h = checklistSize() * ICON_BUTTON;
-  return { id: "checklist", x: checklistLeft(), y: 1.5 * PCT, w: h, h, icon: drawChecklistIcon, enabled: true, tilt: -1.5,
+  return { id: "checklist", key: "L", x: iconsRight() - h, y: 1.5 * PCT, w: h, h, icon: drawChecklistIcon, enabled: true, tilt: -1.5,
     do: () => { checklistOpen = !checklistOpen; } };
 }
 // A little clipboard with three lines, a tick in each box you've done.
@@ -1529,7 +1896,7 @@ function drawChecklistIcon(b) {
 
 function drawChecklist(now) {
   if (!checklistShown() || !checklistOpen) return;
-  const size = checklistSize(), gap = size * 1.45;
+  const size = checklistSize();
   const under = checklistButton();
   const things = CHECKLIST.map(a => ({ text: texts().kinds[a], done: me.done.includes(a) }));
   push();
@@ -1537,21 +1904,21 @@ function drawChecklist(now) {
   textFont(FONT);
   textStyle(BOLD);
   textSize(size);
+  const gap = size * 1.45, box = size * 0.8;
   const w = Math.max(...things.map(t => textWidth(t.text) + size * 1.6)) + 3 * PCT;
   const h = gap * things.length + 1.6 * PCT;
-  translate(checklistLeft(), under.y + under.h + 1.2 * PCT);
-  rotate(radians(1));
+  // Under the checklist button, its right edge on the button's.
+  translate(under.x + under.w - w, under.y + under.h + 1.2 * PCT);
+  rotate(radians(-1));
   stroke(INK);
   strokeWeight(0.35 * PCT);
   fill(PAPER);
   rect(0, 0, w, h, 2.2 * PCT, 0.8 * PCT, 2 * PCT, 0.9 * PCT);
-  noStroke();
-  fill(BLUE);
   textAlign(LEFT, CENTER);
+  const bx = 1.5 * PCT;
   let y = 0.8 * PCT - gap / 2;
   for (const t of things) {
     y += gap;
-    const box = size * 0.8, bx = 1.5 * PCT;
     stroke(INK);
     strokeWeight(0.25 * PCT);
     noFill();
@@ -1571,11 +1938,29 @@ function drawChecklist(now) {
 
 // --- Buttons ---------------------------------------------------------------------
 // Drawn in the view, in the hand-drawn style of the bus: wobbly corners,
-// grey outline. The action button under your window, the checklist and your
-// pass in the top left corner; on touch screens, walking buttons at either end.
+// grey outline. The action button above your window, your pass in the top
+// left corner and the checklist in the top right one; on touch screens, walking buttons at either end.
 let buttons = [];
 let pressed = null, pressedAt = -1e9;
 const PCT = VIEW_W / 100;   // 1% of the view's width
+// The action button sits in the white band between the roof and your window,
+// and rides with the bus (it goes up and down when it bounces).
+// The middle of that band above each window, on the bus drawing:
+const ACTION_BAND = [59, 43, 47, 52, 61, 67, 74, 72];
+const ACTION_Y = 0.155 * VIEW_H;   // at the bus stop, where there's no bus: in the view
+// A point of the bus drawing, in view units, as the bus is now (see toBus).
+function busToView(bx, by, now) {
+  const [lift, tilt] = keyframe(WIGGLE, drive), a = radians(tilt);
+  const dx = bx - 0.5 * W, dy = by - 0.9 * H;
+  return {
+    x: dx * Math.cos(a) - dy * Math.sin(a) + 0.5 * W - viewX.at(now),
+    y: dx * Math.sin(a) + dy * Math.cos(a) + 0.9 * H + lift + BUS_TOP,
+  };
+}
+function actionY(now) {
+  if (atStop()) return ACTION_Y;
+  return busToView(viewX.at(now) + VIEW_W / 2, ACTION_BAND[shownWindow] ?? ACTION_BAND[1], now).y;
+}
 
 function drawButtons(now) {
   const touch = touchScreen();
@@ -1587,7 +1972,7 @@ function drawButtons(now) {
   const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
   buttons = [];
   if (ride.over || doable(now).length)
-    buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: 0.665 * VIEW_H, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
+    buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: actionY(now) - h / 2, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
   if (checklistShown()) buttons.push(checklistButton());
   buttons.push(passButton());
   if (touch && me.where === "bus") {
@@ -1620,6 +2005,25 @@ function drawButtons(now) {
       text(b.label, 0, -0.1 * b.size);
     }
     pop();
+    // On a computer, the key that does the same, small, under the button.
+    if (b.key && !touch) {
+      // Drawn as a little keyboard key: a paper cap on a darker base, which
+      // goes down when the key (or the button) is pressed.
+      const cap = KEY_CAP, depth = 0.5 * PCT, sink = down ? depth * 0.7 : 0;
+      const beside = 0.8 * PCT, ky = b.y + b.h / 2 - cap / 2;
+      const kx = b.id === "checklist" ? b.x - beside - cap : b.x + b.w + beside;   // beside its button, on the inner side
+      stroke(INK);
+      strokeWeight(0.3 * PCT);
+      fill(GREY_BLUE);
+      rect(kx, ky + depth, cap, cap, 0.9 * PCT);
+      fill(PAPER);
+      rect(kx, ky + sink, cap, cap, 0.9 * PCT);
+      noStroke();
+      fill(INK);
+      textSize(KEY_HINT);
+      textAlign(CENTER, CENTER);
+      text(b.key, kx + cap / 2, ky + sink + cap / 2 - 0.15 * KEY_HINT);
+    }
   }
   pop();
   cursor(hovering ? HAND : ARROW);
@@ -1676,9 +2080,23 @@ function walk(dir) {
   meBobAt = millis();
 }
 
+// Arrow keys walk; P opens and closes your pass, L your checklist (like
+// pressing their buttons). Opened from your own computer (localhost), S skips
+// the wait: the ride's clock jumps to SKIP_TO before the next stop.
+const ON_MY_COMPUTER = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const SKIP_TO = 1500;   // ms
+function skipWait() {
+  const ahead = ride.nextStopAt - clock() - SKIP_TO;
+  if (ahead > 0 && Number.isFinite(ahead)) t0 -= ahead / SPEED;
+}
 function keyPressed() {
   if (keyCode === LEFT_ARROW) { walk(-1); return false; }
   if (keyCode === RIGHT_ARROW) { walk(+1); return false; }
+  if (!ready || !window.LANG) return;
+  const k = key.toLowerCase();
+  if (k === "s" && ON_MY_COMPUTER) { skipWait(); return false; }
+  const b = buttons.find(b => b.id === (k === "p" ? "pass" : k === "l" ? "checklist" : null));
+  if (b) { pressed = b.id; pressedAt = millis(); b.do(); return false; }
 }
 
 // A tap is handled as a touch; the mouse press a phone fakes after it is ignored.
@@ -1750,6 +2168,16 @@ function syncPeople() {
       r.lane = st.lane;
       r.target = null;
     }
+  }
+  // Never two riders with the same name on the bus: if someone who got there
+  // before you has yours, you take another, free one.
+  const taken = new Set([...others.values()].filter(r => r.where !== "gone").map(r => r.name));
+  const first = [...others.values()].some(r => r.where !== "gone" && r.name === me.name && (r.since ?? 0) < (me.since ?? Infinity));
+  if (first) {
+    const free = R.NAMES.filter(n => !taken.has(n) && n !== me.name);
+    if (free.length) me.name = free[Math.floor(Math.random() * free.length)];
+    ride.usedNames.add(me.name);
+    sendMe();
   }
   for (const [pid, r] of others) {
     if (here.has(pid)) continue;          // left the page: off the bus

@@ -2,14 +2,14 @@
 
 A bus ride shared with strangers.
 
-You wait at the bus stop with your bus pass. When the bus comes, you get on with the others. Nobody chats and nobody likes anything: you ride side by side, see what the others are doing, and tick off your checklist of three small things, something fun, something gross and something sweet. When what you do meets what someone else does, the window writes down the small moment you shared.
+You wait at the bus stop with your bus pass. When the bus comes, you get on with the others. Nobody chats and nobody likes anything: you ride side by side, see what the others are doing, and tick off your checklist of three small things, something fun, something gross and something sweet. When what you do meets what someone else does, the small moment you shared is written on the bus's orange ribbon.
 
 ## Live sites
 
-| Version | What it is | Play |
-|---|---|---|
-| **12-03-2026** (latest) | A checklist of three things for everyone (fun, gross, sweet), a 3D bus pass, a landscape behind the bus | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
-| **11-27-2026** (first) | One action per rider for the whole ride, Geneva's stop names | **[sarahbg30.github.io/…/3steps2gether-11-27-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-11-27-2026/code/)** |
+| Version | Play |
+|---|---|
+| **12-03-2026** (latest) | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
+| **11-27-2026** (first) | **[sarahbg30.github.io/…/3steps2gether-11-27-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-11-27-2026/code/)** |
 
 Each version has its own bus: people on one don't meet people on the other.
 
@@ -21,20 +21,20 @@ A bus is a place where we do exactly that. We share a small space with strangers
 
 ## How to play (12-03)
 
-0. **Choose your language**: while the game loads, the yellow bird follows your mouse (or your finger). Then clouds drift in from the left and birds come in from the right with the languages in their feet: Čeština, Deutsch, English, Español, Français, Lebnēni (Lebanese, written in Arabizi) and हिन्दी (Hindi). Riders in different languages share the same bus: each one reads what the others do in their own language, with the riders' names translated too.
-1. **At the bus stop**, you wait for the bus. Your name floats above you as "?".
-2. **Your bus pass**: the little pass in the top left corner opens it. It shows your name and what the game is; it is a card in 3D, so drag it to turn it around ("Write your own journey" is on the back). Press the little pass again to put it away.
+0. **Choose your language**: while the game loads, the yellow bird follows your mouse (or your finger). Then clouds drift in from the left and birds come in from the left (flying backwards) with the languages in their feet: Čeština, Deutsch, English, Español, Français, Lebnēni (Lebanese, written in Arabizi) and हिन्दी (Hindi). Riders in different languages share the same bus: each one reads what the others do in their own language, with the riders' names translated too.
+1. **At the bus stop**, you wait for the bus with the others, on the bench or standing. Everyone's name floats above them as "?"; yours shows once you have looked at your pass. The board on the shelter says "Welcome to the bus stop". Some rides it rains or snows.
+2. **Your bus pass**: the little pass in the top left corner (or the **P** key) opens it. It shows your name and what the game is; it is a card in 3D, so drag it to turn it around ("Write your own journey" is on the back). Press the little pass (or **P**) again to put it away.
 3. **When the bus arrives**, you get on. Your name is in blue; the other riders' names float above their heads.
 4. **Arrow keys** (or the ‹ › buttons on a phone held sideways) walk you along the bus. Stand still next to a free seat to sit down.
-5. **Your checklist**: the little clipboard in the top left corner opens it. There are three things to do on the ride:
+5. **Your checklist**: the little clipboard in the top right corner (or the **L** key) opens it. There are three things to do on the ride:
    - **Something fun** (do the 67): when you are next to someone.
    - **Something gross** (burp): when you are sitting.
    - **Something sweet** (blow bubbles): when a bird flies past your window.
 
-   The **"do something"** button under your window only shows when you can do one of them. Each one gets a tick on the clipboard when you have done it. Your window tells you what the people around you are doing.
+   The **"do something"** button, in the white band above your window, only shows when you can do one of them. Each one gets a tick on the clipboard when you have done it. What everyone does comes out of their window and goes round the bus on the orange ribbon, like a conveyor belt: along the top to the back, then back along the bottom to the front. Several lines can ride it at once; they never pile up.
 6. You ride three stops, then get off. The route map at the top shows your four stops; every stop is just "the bus stop". **"Next bus"** takes you straight back to the bus stop for another ride.
 
-Add `?speed=40` to the address to make the ride go 40 times faster, for testing, and `?lang=fr` (or `en`, `es`, `de`, `cs`, `hi`, `leb`) to skip the language question.
+Add `?speed=40` to the address to make the ride go 40 times faster, for testing, `?lang=fr` (or `en`, `es`, `de`, `cs`, `hi`, `leb`) to skip the language question, `?weather=rain` (or `snow`, `clear`) to choose the weather, and `?sky` to try background colours live. On your own computer (localhost), the **S** key skips the waiting.
 
 ### Riding together
 

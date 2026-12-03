@@ -10,8 +10,10 @@
 // Used by sketch.js and by the language screen in index.html.
 
 const DreamAssets = (() => {
+  // Grain and colours made softer than in the tool (grain 46, 24 colours), so
+  // the drawings look a little less pixelated.
   const S = { glow: 17, glowSize: 36, fade: 12, contrast: 31, brightness: 1, saturation: 19, tint: 42,
-    grain: 46, shadow: "#ffffff", highlight: "#a67fb5", colors: 24 };
+    grain: 28, shadow: "#ffffff", highlight: "#a67fb5", colors: 40 };
   const FRAMES = 3, DELAY = 220;
   // The tool sizes the glow from the picture's average side: the drawings were
   // filtered on their whole 2544 x 590 canvas.

@@ -24,7 +24,7 @@
   @font-face { font-family: "Gaegu FR"; font-weight: 400; font-display: swap; src: url(https://fonts.gstatic.com/s/kalam/v18/YA9dr0Wd4kDdMthQOCfhsCkAj7g.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF9, U+A830-A839, U+A8E0-A8FF; }
   @font-face { font-family: "Gaegu FR"; font-weight: 700; font-display: swap; src: url(https://fonts.gstatic.com/s/kalam/v18/YA9Qr0Wd4kDdMtDqHTLNkiQqtbGstvY.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF9, U+A830-A839, U+A8E0-A8FF; }
   /* The colours, the same as at the top of sketch.js. */
-  :root { --sky-blue: #090088; --ink: #676b6e; --paper: #f6ecf0; --blue: #4f6ff0; --night: #16213a; }
+  :root { --sky-blue: #5cc9ff; --ink: #676b6e; --paper: #f6ecf0; --blue: #4f6ff0; --night: #16213a; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--sky-blue); }
   /* The hand-drawn box of every button, like the ones the game draws: paper,
      a grey outline, wobbly corners. */
@@ -158,8 +158,10 @@
     const lerp = (a, b, p) => a + (b - a) * p;
     // `p` (0 to 1) of the way, in jumps of `step` ms, `duration` ms in all.
     const progress = (time, step, duration) => easeOut(DreamAssets.inJumps(time, step) / duration);
-    // A hop up or down, switching every `ms`.
+    // A hop up or down, switching every `ms` (the birds).
     const hop = (now, ms) => Math.floor(now / ms) % 2 ? -1 : 1;
+    // A gentle sway left and right, one way and back in `ms`, in small jumps.
+    const sway = (now, ms) => Math.sin(DreamAssets.inJumps(now, 60) / ms * 2 * Math.PI);
 
     function draw(now) {
       if (!box.isConnected) return;
@@ -172,14 +174,15 @@
       g.clearRect(0, 0, W, H);
       const shown = now - shownAt, gone = chosenAt ? now - chosenAt : 0;
 
-      // Clouds: very slowly in from the left, one after another; off to the right.
-      const cloudsGo = chosenAt ? progress(gone, 200, 700) : 0;
+      // Clouds: very slowly and smoothly in from the left, one after another,
+      // swaying a little; off to the right.
+      const cloudsGo = chosenAt ? progress(gone, 50, 700) : 0;
       CLOUDS.forEach(([n, x, y, w], i) => {
         const s = drawings.clouds[n - 1];
         if (!s?.frames.length) return;
-        const come = progress(shown - i * 1800, 500, 24000);
+        const come = progress(shown - i * 1800, 60, 24000);
         const cw = w * vmin;
-        const cx = lerp(-cw - 10 * vmin, x / 100 * W, come) + cloudsGo * 1.3 * W + hop(now + n * 700, 1500) * vmin;
+        const cx = lerp(-cw - 10 * vmin, x / 100 * W, come) + cloudsGo * 1.3 * W + sway(now + n * 700, 3000) * vmin;
         g.drawImage(DreamAssets.frame(s, now), cx, y / 100 * H, cw, cw * s.h / s.w);
       });
 
@@ -204,12 +207,13 @@
           middle.y += (target.y - middle.y) / 6;
         }
         drawBird(W / 2 + middle.x - birdsGo * 1.3 * W, 0.5 * H + middle.y + hop(now, 800) * 0.5 * vmin - birdsGo * 0.15 * H, 22 * vmin, 0);
-        // One bird per language, in from the right one after another.
+        // One bird per language, in from the left one after another (still
+        // facing left, so they come in backwards).
         const size = Math.max(54, Math.min(16 * vmin, 130));
         LANGUAGES.forEach((_, i) => {
           const [sx, sy] = SPOTS[i], bh = size * SIZES[i];
           const come = progress(shown - 2000 - i * 1000, 80, 7000);
-          const x = lerp(1.15 * W + i * 30, sx / 100 * W, come) - birdsGo * 1.3 * W;
+          const x = lerp(-0.15 * W - i * 30, sx / 100 * W, come) - birdsGo * 1.3 * W;
           const y = lerp(sy / 100 * H - 0.1 * H, sy / 100 * H, come) - birdsGo * 0.15 * H;
           drawBird(x, y + hop(now + i * 230, 900) * 0.3 * vmin, bh, i * 290);   // the bird hops, its button stays still
           const b = buttons[i], tilt = i % 2 ? -2 : 2;   // a fixed slant
@@ -285,7 +289,7 @@
   if (new URLSearchParams(location.search).has("sky")) {
     const box = document.createElement("label");
     box.id = "sky-picker";
-    box.innerHTML = '<input type="color" value="#090088"><span>#090088</span>';
+    box.innerHTML = '<input type="color" value="#5cc9ff"><span>#5cc9ff</span>';
     const [picker, shown] = box.children;
     picker.addEventListener("input", () => {
       document.documentElement.style.setProperty("--sky-blue", picker.value);
@@ -301,9 +305,9 @@
 <!-- Bump ?v= on every change, so phones don't keep an old copy. -->
 <script src="rules.js?v=16"></script>
 <script src="../resized-assets/positions.js?v=2"></script>
-<script src="dreamcore-assets.js?v=4"></script>
+<script src="dreamcore-assets.js?v=5"></script>
 <script src="dreamcore-filter.js?v=4"></script>
-<script src="sketch.js?v=140"></script>
+<script src="sketch.js?v=198"></script>
 <script type="module" src="live.js?v=7"></script>
 </body>
 </html>
