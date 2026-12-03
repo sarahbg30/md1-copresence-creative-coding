@@ -22,7 +22,9 @@
   const nameIn = (name, lang) => textOf(lang).names?.[name] ?? name[0] + name.slice(1).toLowerCase();
   const who = (rider, lang) => MARK + nameIn(rider.name, lang);
   const yourAction = (action, lang) => textOf(lang).yours[action];
-  // One action per rider for the whole ride, in this order (the mixes' keys use it).
+  // The three things on everyone's checklist, in this order (the mixes' keys use it):
+  // burp (sitting down), the 67 (next to someone) and bubbles (when a bird flies
+  // past your window; sketch.js sees the birds and says so).
   const ORDER = Object.keys(TEXT.en.actions);
 
   const ROWS = 14;
@@ -66,7 +68,8 @@
     const rider = {
       id: ride.riders.length,
       name,
-      action: pick(ride, ORDER),
+      last: null,               // the last thing they did, for the mixes
+      done: [],                 // the things on their checklist they have done
       colour: fake ? pick(ride, COLOURS) : YOUR_COLOUR,
       fake,
       where: "queue",           // "queue", "bus" or "gone"
@@ -158,7 +161,7 @@
 
   // Who `rider` is next to: beside first, then in front or behind, then on a
   // diagonal. Two lanes apart (window seat to standing) is too far.
-  function neighbourOf(ride, rider) {
+  function neighbours(ride, rider) {
     let best = [], bestRank = Infinity;
     for (const other of onBus(ride)) {
       if (other === rider) continue;
@@ -169,18 +172,31 @@
       if (rank < bestRank) { best = [other]; bestRank = rank; }
       else if (rank === bestRank) best.push(other);
     }
+    return best;
+  }
+  function neighbourOf(ride, rider) {
+    const best = neighbours(ride, rider);
     return best.length ? pick(ride, best) : null;
+  }
+
+  // What a rider can do right now. birdNear: a bird is flying past their window.
+  function canDo(ride, rider, action, birdNear) {
+    if (rider.where !== "bus" || ride.over) return false;
+    if (action === "burp") return rider.lane !== LANE.standing;
+    if (action === "sixseven") return neighbours(ride, rider).length > 0;
+    if (action === "bubbles") return birdNear;
+    return false;
   }
 
   function actionLine(rider, neighbour, lang) {
     const T = textOf(lang);
-    return `${who(rider, lang)} ${T.actions[rider.action].replace("{who}", neighbour ? who(neighbour, lang) : T.nobody)}`;
+    return `${who(rider, lang)} ${T.actions[rider.last].replace("{who}", neighbour ? who(neighbour, lang) : T.nobody)}`;
   }
 
   function mixLine(actor, other, lang) {
-    const a = ORDER.indexOf(actor.action), b = ORDER.indexOf(other.action);
+    const a = ORDER.indexOf(actor.last), b = ORDER.indexOf(other.last);
     const [first, second] = a <= b ? [actor, other] : [other, actor];
-    return textOf(lang).mixes[`${first.action}+${second.action}`]
+    return textOf(lang).mixes[`${first.last}+${second.last}`]
       .replaceAll("{A}", who(first, lang)).replaceAll("{B}", who(second, lang));
   }
   // A line in every language, said in the ride's: what you do goes out to the
@@ -190,16 +206,20 @@
     return { text: texts[ride.lang] || texts.en, texts };
   };
 
-  // You press your action. Returns the new story lines (one or two).
-  function act(ride, t) {
+  // You do one of the things on your checklist (check canDo first). It gets
+  // ticked off. Returns the new story lines (one or two).
+  function act(ride, t, action) {
     const me = you(ride);
     if (me.where !== "bus" || ride.over) return [];
+    me.last = action;
+    if (!me.done.includes(action)) me.done.push(action);
     const other = neighbourOf(ride, me);
     const did = inAll(ride, l => actionLine(me, other, l));
     const lines = [say(ride, t, did.text, { row: me.row, kind: "act", mine: true, texts: did.texts })];
-    // A mix happens once per pair of people, and at most once every 10 s.
+    // A mix happens when your neighbour has done something too, once per pair
+    // of people, and at most once every 10 s.
     const pair = other && [me.id, other.id].sort((a, b) => a - b).join("+");
-    if (other && !ride.mixed.has(pair) && t - ride.lastMixAt >= MIX_EVERY) {
+    if (other && ORDER.includes(other.last) && !ride.mixed.has(pair) && t - ride.lastMixAt >= MIX_EVERY) {
       ride.lastMixAt = t;
       ride.mixed.add(pair);
       const mix = inAll(ride, l => mixLine(me, other, l));
@@ -314,6 +334,8 @@
         if (r.fake && r.nextActAt < at) {
           at = r.nextActAt;
           next = () => {
+            // Fake riders do what they can: burp if sitting, the 67 next to someone, or bubbles.
+            r.last = pick(ride, ORDER.filter(a => a === "bubbles" || canDo(ride, r, a, false)));
             say(ride, at, actionLine(r, neighbourOf(ride, r), ride.lang), { row: r.row, kind: "act" });
             r.nextActAt = at + between(ride, ACT_MIN, ACT_MAX);
             if (r.leavesAt > ride.nextStop || ride.readyFor !== ride.nextStop) maybeChangeSeat(ride, r, at);
@@ -342,10 +364,10 @@
   globalThis.BusRules = {
     // settings
     ROWS, SEATS, LANE, STEP, LEAVE_BEFORE, DOOR, MAX_BOARD, NEW_PER_STOP, SIT_AFTER, MIX_EVERY,
-    ACT_MIN, ACT_MAX, STOPS, LEGS, FIRST_STOP_AT, NAMES, COLOURS, YOUR_COLOUR,
+    ACT_MIN, ACT_MAX, STOPS, LEGS, FIRST_STOP_AT, NAMES, COLOURS, YOUR_COLOUR, ORDER,
     // words
     TEXT, MARK, nameIn, who, yourAction, actionLine, mixLine,
     // the ride
-    createRide, newRider, onBus, you, seatTaken, seatHere, neighbourOf, act, move, tick, progress,
+    createRide, newRider, onBus, you, seatTaken, seatHere, neighbourOf, canDo, act, move, tick, progress,
   };
 })();

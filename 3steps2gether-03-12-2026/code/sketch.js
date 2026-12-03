@@ -90,8 +90,9 @@ const STOP_RINGS = [[130, 140, 64, 60, -8], [430, 141, 60, 64, 6], [1162, 139, 6
 let t0 = 0;                              // performance.now() when the ride's time was 0
 const clock = () => (performance.now() - t0) * SPEED;   // the ride's time, `t`
 
-// One bus for everyone. It never stops running: it drives Geneva's tpg lines
-// 6, 10 and 22 one after the other (real stops, from the 2025 timetables),
+// One bus for everyone. It never stops running: it drives the stops of
+// Geneva's tpg lines 6, 10 and 22 one after the other (only for the timing:
+// on screen every stop is just "the bus stop"),
 // then starts again, on the same clock for everyone (the time of day,
 // counted from 1970). When you arrive you wait for the next stop it calls at
 // (at least CATCH_BY away, so you have time to take out your card), get on there
@@ -132,7 +133,6 @@ function joinLoop() {
   boardStop = n;
   me.since = now;   // when you got to the stop: everyone sits on the bench in this order
   busLine = routeStop(n).line;
-  ride.stops = [0, 1, 2, 3].map(i => routeStop(n + i).name).map(name => texts().places?.[name] ?? name);   // "Gare Cornavin": "Cornavin Station"…
   ride.legs = [0, 1, 2].map(i => LINE_LEGS[(n + i) % LINE_STOPS.length]);
   t0 = performance.now() - (now - (routeStopAt(n) - R.FIRST_STOP_AT));
 }
@@ -576,7 +576,17 @@ function moveBirds(now) {
     }
     nextFlock = now + random(9000, 22000) / (atStop() ? 2 : 1);
   }
-  birds = birds.filter(b => b.x0 - (now - b.start) * b.speed - viewX.at(now) * BIRD_DEPTH[b.kind] > screenLeft() - 80);
+  birds = birds.filter(b => birdX(b, now) > screenLeft() - 80);
+}
+
+// Where a bird is across the view, in view units.
+const birdX = (b, now) => b.x0 - DreamAssets.inJumps(now - b.start, BIRD.step) * b.speed - viewX.at(now) * BIRD_DEPTH[b.kind];
+
+// A bird flying past your window, for the bubbles: one at window height
+// (behind the bus or in front of it), between the edges of your clear window.
+function birdNear(now) {
+  const left = holeL.at(now) - viewX.at(now), right = holeR.at(now) - viewX.at(now);
+  return birds.some(b => b.kind !== "sky" && now >= b.start && birdX(b, now) > left && birdX(b, now) < right);
 }
 
 // One kind of bird ("sky", "window" or "front"), in view units moved by (ox, oy).
@@ -590,7 +600,7 @@ function drawBirds(ctx, now, kind, ox = 0, oy = 0) {
     const t = now - b.start + b.phase;
     const f = Math.floor(t / (1000 / BIRD.fps)) % BIRD.frames;
     const jumped = DreamAssets.inJumps(now - b.start, BIRD.step);
-    const x = b.x0 - jumped * b.speed - viewX.at(now) * BIRD_DEPTH[kind] + ox;
+    const x = birdX(b, now) + ox;
     const y = b.y + 6 * Math.sin((jumped + b.phase) / 400) + oy;
     ctx.save();
     ctx.translate(x, y);
@@ -658,7 +668,7 @@ function start() {
     return;
   }
   ride.lang = lang();
-  ride.stops = texts().stops;   // without the live bus; joinLoop() puts the real stops
+  ride.stops = texts().stops;   // every stop is just "the bus stop"
   document.getElementById("loading-bird")?.remove();
   cardPrintPicture();   // ready before the card comes out
   routePicture(0); markerPicture();   // and the route map, before the bus
@@ -667,7 +677,8 @@ function start() {
   lastMillis = millis();
   centreView(0, true);
   meX.set(standX(me.row) - DRAWN_ON[me.colour].stand, 0, true);
-  const todo = R.yourAction(me.action, lang());
+  const things = R.ORDER.map(a => R.yourAction(a, lang()));
+  const todo = `${things.slice(0, -1).join(", ")} ${texts().and} ${things.at(-1)}`;
   write({ text: texts().welcome(R.who(me, lang()), ride.stops[0], busLine, todo), row: null, mine: true });
   write({ text: texts().ride3(ride.stops.at(-1)), row: null, mine: true });
   ready = true;
@@ -734,6 +745,7 @@ function draw() {
   drawBirds(drawingContext, now, "front");
   pop();
   drawRoute(now, t);   // the bus's way, above it: stops passed filled in
+  drawChecklist(now);
   drawButtons(now);
 }
 
@@ -741,7 +753,7 @@ function draw() {
 // While you wait in the line, the view is the stop: the shelter on its
 // sidewalk, the first three people of the line on the bench (you always among
 // them) with their names, and on the shelter's blue panel the stop, the time
-// until the bus and your one thing to do. In the last seconds the bus drives
+// until the bus. In the last seconds the bus drives
 // in from the right; if it leaves without you (full), it drives off to the left.
 // The stop drawings share the bus canvas (2544 x 590). They are seen from
 // further away than the bus: STOP_SCALE of the size, the shelter's middle
@@ -893,12 +905,10 @@ function blurBehindCard(ctx, a) {
 // card-small.png, drawn once, through the filter.
 const CARD_FONT = "Courier Prime", CARD_INK = "#3b3330";
 const CARD_ROWS = [210, 252, 298, 343];   // the baseline of each label, from the top
-// Each paragraph: [title, text]. The first one is the action you're given for
-// the ride, with its short order. The words are in texts.js (card, orders).
-const CARD_PARAS = () => [
-  [R.yourAction(me.action, lang()).toUpperCase(), texts().orders[me.action]],
-  [texts().card.head, texts().card.important],
-];
+// First your checklist: its title, then each thing to do with when you can
+// do it. Then the paragraph [title, text]. The words are in texts.js
+// (checklist, yours, orders, card).
+const CARD_PARAS = () => [[texts().card.head, texts().card.important]];
 let cardPrint = null;
 function cardPrintPicture() {
   if (cardPrint) return cardPrint;
@@ -933,19 +943,33 @@ function cardPrintPicture() {
     }
     g.fillText(line, left, y);
   };
-  CARD_PARAS().forEach(([title, text], i) => {
-    const big = i === 0;                  // your action, bigger
-    g.textAlign = "center";
-    let px = big ? 22 : 14;
+  g.textAlign = "center";
+  font("bold", 22); g.fillText(texts().checklist, mid, y);
+  y += 30;
+  g.textAlign = "left";
+  for (const a of R.ORDER) {
+    g.strokeStyle = CARD_INK; g.lineWidth = 1.5;
+    g.strokeRect(left + 2, y - 13, 14, 14);             // an empty box to tick
+    const thing = R.yourAction(a, lang()).toUpperCase(), order = " " + texts().orders[a];
+    let px = 15;
     font("bold", px);
-    while (g.measureText(title).width > right - left && px > 12) font("bold", --px);   // long actions shrink to fit
+    const fits = () => { font("bold", px); const w = g.measureText(thing).width; font("", px); return w + g.measureText(order).width < right - left - 26; };
+    while (!fits() && px > 10) px--;                   // long lines shrink to fit
+    font("bold", px); g.fillText(thing, left + 26, y);
+    const w = g.measureText(thing).width;
+    font("", px); g.fillText(order, left + 26 + w, y);
+    y += 26;
+  }
+  y += 18;
+  for (const [title, text] of CARD_PARAS()) {
+    g.textAlign = "center";
+    font("bold", 14);
     g.fillText(title, mid, y);
-    y += big ? 32 : 22;
-    if (big) { font("", 20); g.fillText(text, mid, y); y += 46; return; }
+    y += 22;
     g.textAlign = "left";
     lines(text, "");
     y += 30;
-  });
+  }
   dots(left, right, 678);
   g.textAlign = "center";
   font("italic", 12);
@@ -1309,6 +1333,51 @@ function drawRoute(now, t) {
   pop();
 }
 
+// --- The checklist ---------------------------------------------------------------
+// In the top left corner while you ride: the three things to do, in a
+// hand-drawn note like the buttons. Each one gets a tick when you've done it.
+function drawChecklist(now) {
+  if (me.where !== "bus" && !ride.over) return;
+  const size = (touchScreen() ? 2.6 : 2) * PCT, gap = size * 1.45;
+  const things = R.ORDER.map(a => ({ text: R.yourAction(a, lang()), done: me.done.includes(a) }));
+  push();
+  toView();
+  textFont(FONT);
+  textStyle(BOLD);
+  textSize(size);
+  const w = Math.max(textWidth(texts().checklist), ...things.map(t => textWidth(t.text) + size * 1.6)) + 3 * PCT;
+  const h = gap * (things.length + 1) + 1.6 * PCT;
+  translate(Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT), 1.5 * PCT);
+  rotate(radians(-1.5));
+  stroke(INK);
+  strokeWeight(0.35 * PCT);
+  fill(PAPER);
+  rect(0, 0, w, h, 2.2 * PCT, 0.8 * PCT, 2 * PCT, 0.9 * PCT);
+  noStroke();
+  fill(BLUE);
+  textAlign(LEFT, CENTER);
+  let y = 0.8 * PCT + gap / 2;
+  text(texts().checklist, 1.5 * PCT, y);
+  for (const t of things) {
+    y += gap;
+    const box = size * 0.8, bx = 1.5 * PCT;
+    stroke(INK);
+    strokeWeight(0.25 * PCT);
+    noFill();
+    rect(bx, y - box / 2, box, box, 0.3 * PCT);
+    if (t.done) {                                   // a tick
+      stroke(BLUE);
+      strokeWeight(0.45 * PCT);
+      line(bx + box * 0.15, y, bx + box * 0.45, y + box * 0.35);
+      line(bx + box * 0.45, y + box * 0.35, bx + box * 1.05, y - box * 0.55);
+    }
+    noStroke();
+    fill(t.done ? GREY_BLUE : BLUE);
+    text(t.text, bx + size * 1.6, y);
+  }
+  pop();
+}
+
 // --- Buttons ---------------------------------------------------------------------
 // Drawn in the view, in the hand-drawn style of the bus: wobbly corners,
 // grey outline. The action button under your window; on touch screens,
@@ -1319,14 +1388,15 @@ const PCT = VIEW_W / 100;   // 1% of the view's width
 
 function drawButtons(now) {
   const touch = touchScreen();
-  const label = ride.over ? texts().nextBus : R.yourAction(me.action, lang());
-  const enabled = ride.over || me.where === "bus";
+  const label = ride.over ? texts().nextBus : texts().doIt;
   const size = (touch ? 3 : 2.4) * PCT;
   textFont(FONT);
   textStyle(BOLD);
   textSize(size);
   const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
-  buttons = [{ id: "action", x: VIEW_W / 2 - w / 2, y: 0.745 * VIEW_H, w, h, label, size, enabled, tilt: -1, do: pressAction }];
+  buttons = [];
+  if (ride.over || doable(now).length)
+    buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: 0.745 * VIEW_H, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
   if (touch) {
     const side = 5.5 * PCT, y = 0.725 * VIEW_H;
     buttons.push({ id: "front", x: 3 * PCT, y, w: side, h: side, label: "‹", size: 4 * PCT, enabled: true, tilt: -3, do: () => walk(-1) });
@@ -1371,9 +1441,19 @@ function pressAt(px, py) {
   b.do();
 }
 
+// The things on your checklist you can do right now: burp sitting down, the
+// 67 next to someone, bubbles while a bird flies past your window. The ones
+// not ticked off yet come first.
+function doable(now) {
+  const can = R.ORDER.filter(a => R.canDo(ride, me, a, birdNear(now)));
+  return [...can.filter(a => !me.done.includes(a)), ...can.filter(a => me.done.includes(a))];
+}
+
 function pressAction() {
   if (ride.over) { location.reload(); return; }
-  const lines = R.act(ride, clock());
+  const action = doable(millis())[0];
+  if (!action) return;
+  const lines = R.act(ride, clock(), action);
   lines.forEach(write);
   if (lines.length) window.Live?.send({ lines: lines.map(l => ({ text: l.text, texts: l.texts, kind: l.kind, row: l.row })) });
 }
@@ -1416,7 +1496,7 @@ const colourOf = pid => R.COLOURS[[...pid].reduce((h, c) => h + c.charCodeAt(0),
 // still goes out while your tab is in the background (draw() pauses then).
 function sendMe() {
   if (!window.Live || !LIVE || !ready) return;
-  const state = { v: TIMETABLE, name: me.name, action: me.action, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane };
+  const state = { v: TIMETABLE, name: me.name, last: me.last, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane };
   const json = JSON.stringify(state);
   if (json !== sentState) { sentState = json; window.Live.setMe(state); }
 }
@@ -1446,7 +1526,7 @@ function syncPeople() {
       others.set(pid, r);
     }
     r.name = st.name;
-    r.action = st.action;
+    r.last = st.last ?? null;
     r.boardAt = st.boardAt - boardStop;   // counted from your stop, like the rules count them
     r.since = st.since;
     if (st.where === "queue" && r.where !== "bus") {
