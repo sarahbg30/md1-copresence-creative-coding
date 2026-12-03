@@ -2,54 +2,70 @@
 
 A bus ride shared with strangers.
 
-You wait at a bus stop and get your travel licence, which gives you one action for the ride: grab a bar, follow raindrops, start an aura battle, clip your nails… When the bus comes, you get on with the others. Nobody chats and nobody likes anything. You just ride side by side, see what the others are doing, and do your one thing. When your action meets someone else's, the window writes down the small moment you shared.
+You wait at the bus stop with your bus pass. When the bus comes, you get on with the others. Nobody chats and nobody likes anything: you ride side by side, see what the others are doing, and tick off your checklist of three small things, something fun, something gross and something sweet. When what you do meets what someone else does, the window writes down the small moment you shared.
 
-**[Play it online](https://sarahbg30.github.io/md1-copresence-creative-coding/)**
+## Live sites
+
+| Version | What it is | Play |
+|---|---|---|
+| **12-03-2026** (latest) | A checklist of three things for everyone (fun, gross, sweet), a 3D bus pass, a landscape behind the bus | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
+| **11-27-2026** (first) | One action per rider for the whole ride, Geneva's stop names | **[sarahbg30.github.io/…/3steps2gether-11-27-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-11-27-2026/code/)** |
+
+Each version has its own bus: people on one don't meet people on the other.
 
 ## Context
 
 Made for the course *Creative Coding & Future Web* (Master Media Design, HEAD–Genève, MD1 2026–27). The brief was ambient co-presence on the web: being on the same site at the same time and noticing each other, without the usual chats, clicks and likes.
 
-A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3stops 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your one small action can meet theirs.
+A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3stops 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your small actions can meet theirs.
 
-## How to play
+## How to play (12-03)
 
-0. **Choose your language**: once the game has loaded, clouds drift in very slowly from the left and birds come in from the right with the languages in their feet: Čeština, Deutsch, English, Español, Français, Lebnēni (Lebanese, written in Arabizi) and हिन्दी (Hindi). Riders in different languages share the same bus: each one reads what the others do in their own language, with the riders' names and the stops (gare, aéroport…) translated too.
-1. **At the bus stop**, your travel licence shows your name and your assigned action. Your own name floats above you as "?".
-2. **When the bus arrives**, you get on. Your name is in blue; the other riders' names float above their heads.
-3. **Arrow keys** (or the ‹ › buttons on a phone held sideways) walk you along the bus. Stand still next to a free seat to sit down.
-4. **The button under your window** does your action. Your window tells you what the people around you are doing.
-5. You ride three stops, then get off. The route map at the top shows your four stops.
+0. **Choose your language**: while the game loads, the yellow bird follows your mouse (or your finger). Then clouds drift in from the left and birds come in from the right with the languages in their feet: Čeština, Deutsch, English, Español, Français, Lebnēni (Lebanese, written in Arabizi) and हिन्दी (Hindi). Riders in different languages share the same bus: each one reads what the others do in their own language, with the riders' names translated too.
+1. **At the bus stop**, you wait for the bus. Your name floats above you as "?".
+2. **Your bus pass**: the little pass in the top left corner opens it. It shows your name and what the game is; it is a card in 3D, so drag it to turn it around ("Write your own journey" is on the back). Press the little pass again to put it away.
+3. **When the bus arrives**, you get on. Your name is in blue; the other riders' names float above their heads.
+4. **Arrow keys** (or the ‹ › buttons on a phone held sideways) walk you along the bus. Stand still next to a free seat to sit down.
+5. **Your checklist**: the little clipboard in the top left corner opens it. There are three things to do on the ride:
+   - **Something fun** (do the 67): when you are next to someone.
+   - **Something gross** (burp): when you are sitting.
+   - **Something sweet** (blow bubbles): when a bird flies past your window.
+
+   The **"do something"** button under your window only shows when you can do one of them. Each one gets a tick on the clipboard when you have done it. Your window tells you what the people around you are doing.
+6. You ride three stops, then get off. The route map at the top shows your four stops; every stop is just "the bus stop". **"Next bus"** takes you straight back to the bus stop for another ride.
 
 Add `?speed=40` to the address to make the ride go 40 times faster, for testing, and `?lang=fr` (or `en`, `es`, `de`, `cs`, `hi`, `leb`) to skip the language question.
 
 ### Riding together
 
-The other riders are real people who have the page open at the same time as you. Everyone shares one bus, on the same clock. It never stops running: it drives the real stops of Geneva's tpg lines 6, 10 and 22, one line after the other, then starts again. When you arrive you wait for its next stop, get on, and ride three stops.
+The other riders are real people who have the page open at the same time as you. Everyone shares one bus, on the same clock. It never stops running: it keeps the timing of Geneva's tpg lines 6, 10 and 22, one line after the other, then starts again. When you arrive you wait for its next stop, get on, and ride three stops.
 
-While you ride, the others see where you sit or stand, your name and what you do. When your action meets theirs, both windows write the moment down. Nothing is saved: when you close the page, you are gone from the bus. This goes through [playhtml](https://playhtml.fun)'s server, which only passes it along live.
+While you ride, the others see where you sit or stand, your name and what you do. When what you do meets what your neighbour did, both windows write the moment down. Nothing is saved: when you close the page, you are gone from the bus. This goes through [playhtml](https://playhtml.fun)'s server, which only passes it along live.
 
 The shared clock only runs at normal speed: with `?speed=40` you ride alone.
 
 ## Folders
 
 ```
-3steps2gether-11-27-2026/
+3steps2gether-12-03-2026/   the latest version (the checklist, the 3D pass)
+3steps2gether-11-27-2026/   the first version (one action per rider)
   code/              the website
-    index.html       the page
+    index.html       the page: the language screen, the loading bird, the 3D pass
     sketch.js        the game, drawn with p5.js
-    rules.js         the rules: seats, stops, actions and what happens when two actions meet
+    rules.js         the rules: seats, stops, the checklist and what happens when two actions meet
     texts.js         every word of the game, in each language
     dreamcore-assets.js / dreamcore-filter.js   the dreamcore filter on the drawings
     live.js          connects the riders to each other with playhtml
   resized-assets/    the drawings, cut to their edges
     bus-stop/        shelter, ground, people waiting
-    bus-pass/        the travel licence and its birds
+    bus-pass/        the bus pass and its birds
     bus-ride/        the bus, seats, driver and riders
-    background-assets/   road, clouds, yellow bird
+    background-assets/   road, landscape, clouds, yellow bird
     positions.js     where each drawing sits on the scene
   logbook/           research and process: notes, texts, images
 ```
+
+The landscape behind the bus (`background-assets/landscape.png`, grey hills for now) can be swapped for any drawing of the same size, 2544 × 590, with a transparent sky and left and right edges that meet.
 
 ### Run it on your computer
 
@@ -59,7 +75,7 @@ The filter reads the drawings' pixels, so the page has to be opened through a sm
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000/3steps2gether-11-27-2026/code/
+Then open http://localhost:8000/3steps2gether-12-03-2026/code/
 
 ### How the code is written
 
@@ -70,7 +86,7 @@ Every file follows the same few rules, so you can find your way in any of them:
 3. **Names.** Values that never change are in `CAPITALS` (`STOP_PAUSE`, `WINDOWS`). Values that change are in `camelCase` (`boardStop`, `shownWindow`). Functions say what they do: `drawBus`, `loadAll`, `walk`. A function that makes a picture once and keeps it is called `somethingPicture` (`routePicture`, `namePicture`).
 4. **Time.** `now` is the page's time in milliseconds, the one the drawing uses. `t` is the time of the ride. Every `draw…` function is given `now`; none reads the clock itself.
 5. **Units.** Bus units are pixels of the 2544 × 590 drawings. View units are the 980 × 650 window on them. Screen pixels are only used to place things on the screen.
-6. **Movement in jumps.** Everything that moves (road, clouds, birds, the language screen) moves in jumps, like a flipbook. They all use the same helper, `inJumps(time, ms)`, and each layer says its `speed` (units per ms) and `step` (ms between two jumps).
+6. **Movement in jumps.** Everything that moves (road, landscape, clouds, birds, the language screen) moves in jumps, like a flipbook. They all use the same helper, `inJumps(time, ms)`, and each layer says its `speed` (units per ms) and `step` (ms between two jumps).
 7. **The filter.** Every drawing, name and picture goes through the dreamcore filter in `dreamcore-assets.js` and is shown with `DreamAssets.frame(picture, now)`.
 8. **Colours** are named once: at the top of `sketch.js` for the canvas, and as CSS variables at the top of `index.html` for the page, with the same values.
 9. **Words** are only in `texts.js`, in every language. The code never writes a sentence itself.
@@ -79,7 +95,7 @@ Every file follows the same few rules, so you can find your way in any of them:
 
 - **Drawings, concept and design:** sarahbg30
 - **[p5.js](https://p5js.org/)** 1.11.1, for drawing the game (LGPL)
-- **[Gaegu](https://fonts.google.com/specimen/Gaegu)** by JIKJI SOFT, **[Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand)** by Patrick Wagesreiter (the accented letters), **[Kalam](https://fonts.google.com/specimen/Kalam)** by the Indian Type Foundry (Hindi) and **[Courier Prime](https://fonts.google.com/specimen/Courier+Prime)** by Alan Dague-Greene, from Google Fonts (SIL Open Font License)
+- **[Gaegu](https://fonts.google.com/specimen/Gaegu)** by JIKJI SOFT, **[Patrick Hand](https://fonts.google.com/specimen/Patrick+Hand)** by Patrick Wagesreiter (the accented letters) and **[Kalam](https://fonts.google.com/specimen/Kalam)** by the Indian Type Foundry (Hindi), from Google Fonts (SIL Open Font License); the first version also uses **[Courier Prime](https://fonts.google.com/specimen/Courier+Prime)** by Alan Dague-Greene
 - **[playhtml](https://github.com/spencerc99/playhtml)** 2.16.0 by Spencer Chang, for sharing the bus between riders (MIT)
 - **[gifenc](https://github.com/mattdesl/gifenc)** by Matt DesLauriers, for the colour palette of the filter (MIT)
 - Code written with help from Claude Code (Anthropic)

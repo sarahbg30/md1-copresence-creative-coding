@@ -44,6 +44,8 @@ const texts = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts
 
 // --- Colours (index.html has the same ones as CSS variables) ---------------------
 const SKY_BLUE = "#090088";       // behind everything
+const CLOUD_BLUE = "#7896ff";     // the clouds are tinted halfway to this blue (CLOUD_TINT)
+const CLOUD_TINT = 0.5;
 const INK = "#676b6e";            // outlines: the route, the buttons
 const PAPER = "#f6ecf0";          // inside the buttons, and the stops not reached yet
 const BLUE = "#4f6ff0";           // button words, stops passed, the bus on the route
@@ -177,7 +179,7 @@ function loadAll() {
     if (asked === TO_LOAD.length) return;
     const [key, src] = TO_LOAD[asked++];
     loadImage(ASSETS + src, img => {
-      bake(img).then(s => {
+      bake(img, key.startsWith("cloud") ? CLOUD_BLUE : null, key === "landscape").then(s => {
         const [px, py] = (window.ASSET_POS || {})[src.split("/").pop()] || [0, 0];   // back where it sat on the full canvas
         s.x += px; s.y += py;
         sprites[key] = s;
@@ -188,11 +190,16 @@ function loadAll() {
   for (let n = 0; n < 3; n++) next();
 }
 
-// Cut the picture down to the box the drawing fills, then filter it.
+// Cut the picture down to the box the drawing fills, tint it if asked, then filter it.
 // The crop is done on the pixels themselves, with no canvas in between:
 // Safari on iPhone swapped red and blue when big pictures went from one
 // canvas to another (the blue bus came out orange).
-async function bake(img) {
+// `tint` (a colour, or null): the drawing is mixed CLOUD_TINT of the way to it.
+// `wraps`: the drawing repeats side by side (the landscape), so the filter is
+// given WRAP columns of the other side at each edge, then they are cut off
+// again: its blur meets the next copy instead of fading out at the edges.
+const WRAP = 24;
+async function bake(img, tint, wraps = false) {
   const w = img.width, h = img.height;
   const d = img.canvas.getContext("2d").getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -211,11 +218,16 @@ async function bake(img) {
     const from = ((y0 + y) * w + x0) * 4;
     crop.data.set(d.subarray(from, from + bw * 4), y * bw * 4);
   }
+  if (tint) {
+    const c = color(tint), rgb = [red(c), green(c), blue(c)];
+    for (let i = 0; i < crop.data.length; i += 4)
+      for (let k = 0; k < 3; k++) crop.data[i + k] += (rgb[k] - crop.data[i + k]) * CLOUD_TINT;
+  }
   // The filter turns one picture into a few, with moving grain.
   let crops = [crop];
   if (DreamAssets.on) {
     await new Promise(r => setTimeout(r, 0));   // a short break, so the page can paint
-    crops = DreamAssets.apply(crop);
+    crops = wraps ? DreamAssets.apply(widen(crop, WRAP)).map(d => narrow(d, WRAP)) : DreamAssets.apply(crop);
   }
   const frames = await Promise.all(crops.map(c => {
     if (window.createImageBitmap) return createImageBitmap(c);
@@ -225,6 +237,23 @@ async function bake(img) {
     return canvas;
   }));
   return { x: x0, y: y0, w: bw, h: bh, frames };
+}
+// The picture with `p` columns more on each side, taken from the other side.
+function widen(d, p) {
+  const w = d.width, out = new ImageData(w + 2 * p, d.height);
+  for (let y = 0; y < d.height; y++)
+    for (let x = -p; x < w + p; x++) {
+      const from = (y * w + ((x + w) % w)) * 4;
+      out.data.set(d.data.subarray(from, from + 4), (y * (w + 2 * p) + x + p) * 4);
+    }
+  return out;
+}
+// …and back: the middle, without the `p` columns on each side.
+function narrow(d, p) {
+  const w = d.width - 2 * p, out = new ImageData(w, d.height);
+  for (let y = 0; y < d.height; y++)
+    out.data.set(d.data.subarray((y * d.width + p) * 4, (y * d.width + p + w) * 4), y * w * 4);
+  return out;
 }
 
 // Draw a drawing where it sits on the bus canvas, moved by (dx, dy).
@@ -1516,7 +1545,7 @@ function drawButtons(now) {
   const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
   buttons = [];
   if (ride.over || doable(now).length)
-    buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: 0.745 * VIEW_H, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
+    buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: 0.665 * VIEW_H, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
   if (checklistShown()) buttons.push(checklistButton());
   buttons.push(passButton());
   if (touch && me.where === "bus") {

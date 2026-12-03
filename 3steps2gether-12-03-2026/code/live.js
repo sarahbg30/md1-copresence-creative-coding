@@ -17,7 +17,7 @@ const ID_KEY = "playhtml_player_identity";
 const mine = sessionStorage.getItem(ID_KEY);
 if (mine) localStorage.setItem(ID_KEY, mine); else localStorage.removeItem(ID_KEY);
 const ACT = "bus-act";
-playhtml.init({ room: "3stops2gether-03-12" });   // its own bus: the 11-27 version has other actions
+playhtml.init({ room: "3stops2gether-12-03" });   // its own bus: the 11-27 version has other actions
 sessionStorage.setItem(ID_KEY, localStorage.getItem(ID_KEY) || "");
 await playhtml.ready;
 playhtml.registerPlayEventListener(ACT, { onEvent: payload => window.onLiveAct?.(payload) });   // only sticks once ready
