@@ -287,7 +287,7 @@
         r.stillSince = t;
       }
     }
-    if (boarding.length) say(ride, t, T.on(list(boarding.map(id => who(ride.riders[id], ride.lang)), T), boarding.length));
+    // Who gets on isn't written down: you see them come in.
 
     const place = ride.queue.indexOf(ride.you);
     if (place >= 0 && (you(ride).boardAt ?? 0) <= k) {
