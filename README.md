@@ -61,6 +61,20 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000/3steps2gether-11-27-2026/code/
 
+### How the code is written
+
+Every file follows the same few rules, so you can find your way in any of them:
+
+1. **Each file starts by saying what it does** and which other files it uses.
+2. **Sections** start with `// --- Name ---`. Settings come first, then the things that change, then the functions.
+3. **Names.** Values that never change are in `CAPITALS` (`STOP_PAUSE`, `WINDOWS`). Values that change are in `camelCase` (`boardStop`, `shownWindow`). Functions say what they do: `drawBus`, `loadAll`, `walk`. A function that makes a picture once and keeps it is called `somethingPicture` (`routePicture`, `namePicture`).
+4. **Time.** `now` is the page's time in milliseconds, the one the drawing uses. `t` is the time of the ride. Every `draw…` function is given `now`; none reads the clock itself.
+5. **Units.** Bus units are pixels of the 2544 × 590 drawings. View units are the 980 × 650 window on them. Screen pixels are only used to place things on the screen.
+6. **Movement in jumps.** Everything that moves (road, clouds, birds, the language screen) moves in jumps, like a flipbook. They all use the same helper, `inJumps(time, ms)`, and each layer says its `speed` (units per ms) and `step` (ms between two jumps).
+7. **The filter.** Every drawing, name and picture goes through the dreamcore filter in `dreamcore-assets.js` and is shown with `DreamAssets.frame(picture, now)`.
+8. **Colours** are named once: at the top of `sketch.js` for the canvas, and as CSS variables at the top of `index.html` for the page, with the same values.
+9. **Words** are only in `texts.js`, in every language. The code never writes a sentence itself.
+
 ## Credits
 
 - **Drawings, concept and design:** sarahbg30

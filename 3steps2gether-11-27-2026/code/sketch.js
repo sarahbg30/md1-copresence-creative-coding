@@ -1,28 +1,68 @@
 // 3steps 2gether, drawn with p5.js.
 //
-// The rules come from rules.js (BusRules). The drawings come from
-// ../resized-assets/, without the filter: dreamcore-assets.js adds it while
-// loading. Everything is painted on one canvas, every frame.
+// Uses rules.js (BusRules: seats, stops, actions), texts.js (BusTexts: every
+// word), dreamcore-assets.js (DreamAssets: the filter and the jumps) and
+// live.js (window.Live: the other people). The drawings come from
+// ../resized-assets/, cut to their edges; positions.js says where each sits.
+// Everything is painted on one canvas, every frame.
 //
-// Every drawing shares one 2544 x 590 canvas ("bus units"). We look at a
-// 980 x 650 slice of it (the view), with the bus 60 units down to leave room
-// for the route.
+// Units: every drawing shares one 2544 x 590 canvas ("bus units"). We look
+// at a 980 x 650 slice of it ("view units"), with the bus 60 units down to
+// leave room for the route. README.md, "How the code is written", has the
+// rules every file follows.
 
 const R = BusRules;
-const A = "../resized-assets/";            // where the drawings live: cut to their edges (positions.js says where each sits)
+const ASSETS = "../resized-assets/";
 
-const W = 2544, H = 590;
+const W = 2544, H = 590;                     // the bus canvas
 const VIEW_W = 980, VIEW_H = 650, BUS_TOP = 60;
 
-// --- Where things are on the bus drawing ----------------------------------
-const windows = [190, 318, 615, 912, 1240, 1548, 1866, 2163];   // left edges, front to back
-const seatX = {
+// --- Settings from the address ---------------------------------------------------
+const query = new URLSearchParams(location.search);
+// ?speed=40 makes the ride go 40 times faster, for testing (on your own: the
+// shared bus only runs at normal speed).
+const SPEED = Number(query.get("speed")) || 1;
+const LIVE = SPEED === 1;
+// ?font=Special+Elite tries another Google font for all the text. By default
+// Gaegu, a round handwritten face, with the accents it lacks filled in
+// ("Gaegu FR" in index.html).
+const FONT = query.get("font") || "Gaegu FR";
+if (FONT !== "Gaegu FR") {
+  // Plain, and with a bold too (some fonts have no bold: that one just fails).
+  const family = encodeURIComponent(FONT).replace(/%20/g, "+");
+  for (const weights of ["", ":wght@400;700"]) {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = `https://fonts.googleapis.com/css2?family=${family}${weights}&display=swap`;
+    document.head.appendChild(link);
+  }
+}
+// The language: chosen on the first screen (index.html sets window.LANG), or
+// ?lang=fr in the address. The game waits for it.
+const lang = () => window.LANG || "en";
+const texts = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts.js
+
+// --- Colours (index.html has the same ones as CSS variables) ---------------------
+const SKY_BLUE = "#87a4ad";       // behind everything
+const INK = "#676b6e";            // outlines: the route, the buttons
+const PAPER = "#f6ecf0";          // inside the buttons, and the stops not reached yet
+const BLUE = "#4f6ff0";           // button words, stops passed, the bus on the route
+const GREY_BLUE = "#8e9bb8";      // a button you can't press yet
+const TEXT_INK = "#1C2B1C";       // the story on the windows: almost black, a little green
+const NAME_FILL = "#ff86d6";      // other people's names, pink…
+const MY_NAME_FILL = "#4f8dff";   // …your own, blue…
+const NAME_OUTLINE = "#000000";   // …in a black outline
+const GLASS = [85, 128, 251];     // the blue of the front window's glass
+
+// --- Where things are on the bus drawing -----------------------------------------
+const WINDOWS = [190, 318, 615, 912, 1240, 1548, 1866, 2163];   // left edges, front to back
+const SEAT_X = {
   [R.LANE.window]: [409, 528, 685, 804, 997, 1134, 1327, 1438, 1634, 1765, 1951, 2057, 2256, 2383],
   [R.LANE.aisle]: [400, 517, 677, 788, 994, 1124, 1322, 1431, 1628, 1754, 1946, 2052, 2256, 2375],
 };
 // Each drawing has its character on one seat (or standing at one spot);
-// shifting it by (seat - drawnOn) puts it on another seat.
-const drawnOn = {
+// shifting it by (seat - DRAWN_ON) puts it on another seat.
+const DRAWN_ON = {
   blue: { [R.LANE.window]: 1438, [R.LANE.aisle]: 994, stand: 553 },
   brown: { [R.LANE.window]: 804, [R.LANE.aisle]: 1124, stand: 466 },
   orange: { [R.LANE.window]: 685, [R.LANE.aisle]: 1322, stand: 383 },
@@ -30,13 +70,13 @@ const drawnOn = {
 const FILE = { blue: "Blue", brown: "Brown", orange: "Orange" };
 // The front seats sit lower towards the back: in the last two windows the
 // front-row riders drop to sit on their seat.
-const frontSeatBottom = [354, 353, 347, 346, 355, 352, 356, 367, 364, 357, 363, 366, 373, 375];
+const FRONT_SEAT_BOTTOM = [354, 353, 347, 346, 355, 352, 356, 367, 364, 357, 363, 366, 373, 375];
 const dropFor = (colour, row) => {
   if (row < 10) return 0;
-  const home = seatX[R.LANE.aisle].indexOf(drawnOn[colour][R.LANE.aisle]);
-  return frontSeatBottom[row] - frontSeatBottom[home];
+  const home = SEAT_X[R.LANE.aisle].indexOf(DRAWN_ON[colour][R.LANE.aisle]);
+  return FRONT_SEAT_BOTTOM[row] - FRONT_SEAT_BOTTOM[home];
 };
-const standX = row => seatX[R.LANE.window][row] - 25;
+const standX = row => SEAT_X[R.LANE.window][row] - 25;
 const windowOf = row => 1 + Math.floor(row / 2);    // two rows per window; window 0 is the driver's
 
 // Traced from the small front window in BusCoque (percent of the bus).
@@ -46,14 +86,9 @@ const SHADOW = "M210 528 C 220 506, 420 500, 900 503 S 2200 498, 2460 510 C 2540
 const ROUTE = "M130 142 C 300 132, 380 150, 430 140 S 800 128, 1162 144 S 1600 132, 1862 140";
 const STOP_RINGS = [[130, 140, 64, 60, -8], [430, 141, 60, 64, 6], [1162, 139, 65, 61, -4], [1862, 141, 61, 65, 9]];
 
-const INK = "#676b6e", PAPER = "#f6ecf0", BLUE = "#4f6ff0", GREY_BLUE = "#8e9bb8";
-
-// --- The game ----------------------------------------------------------------
-// ?speed=40 makes the ride go 40 times faster, for testing (on your own:
-// the shared clock below is only used at normal speed).
-const speed = Number(new URLSearchParams(location.search).get("speed")) || 1;
-let t0 = 0;
-const clock = () => (performance.now() - t0) * speed;
+// --- The live bus: one timetable for everyone ------------------------------------
+let t0 = 0;                              // performance.now() when the ride's time was 0
+const clock = () => (performance.now() - t0) * SPEED;   // the ride's time, `t`
 
 // One bus for everyone. It never stops running: it drives Geneva's tpg lines
 // 6, 10 and 22 one after the other (real stops, from the 2025 timetables),
@@ -63,7 +98,6 @@ const clock = () => (performance.now() - t0) * speed;
 // and ride three stops. At the end of a line the bus carries on as the next one. Stops
 // are numbered from 1970 too, so everyone agrees on them (boardStop). The
 // clock is negative while you wait.
-const LIVE = speed === 1;
 const LINES = {
   6: ["Vernier-Village", "Vernier-Marché", "Vernier-École", "Champ-Claude", "Gare de Vernier", "De-Sauvage",
       "Bois-des-Frères", "Châtelaine", "Les Ouches", "Guye", "Charmilles", "Dôle", "Prairie", "Gare Cornavin",
@@ -98,45 +132,24 @@ function joinLoop() {
   boardStop = n;
   me.since = now;   // when you got to the stop: everyone sits on the bench in this order
   busLine = routeStop(n).line;
-  ride.stops = [0, 1, 2, 3].map(i => routeStop(n + i).name).map(name => TX().places?.[name] ?? name);   // "Gare Cornavin": "Cornavin Station"…
+  ride.stops = [0, 1, 2, 3].map(i => routeStop(n + i).name).map(name => texts().places?.[name] ?? name);   // "Gare Cornavin": "Cornavin Station"…
   ride.legs = [0, 1, 2].map(i => LINE_LEGS[(n + i) % LINE_STOPS.length]);
   t0 = performance.now() - (now - (routeStopAt(n) - R.FIRST_STOP_AT));
 }
 
-// ?font=Special+Elite tries another Google font for all the text (Gaegu,
-// a round handwritten face, by default, with the accents it lacks filled in:
-// "Gaegu FR" in index.html).
-const FONT = new URLSearchParams(location.search).get("font") || "Gaegu FR";
-if (FONT !== "Gaegu FR") {
-  // Plain, and with a bold too (some fonts have no bold: that one just fails).
-  const fam = encodeURIComponent(FONT).replace(/%20/g, "+");
-  for (const w of ["", ":wght@400;700"]) {
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = `https://fonts.googleapis.com/css2?family=${fam}${w}&display=swap`;
-    document.head.appendChild(link);
-  }
-}
-
-// The language, "en" or "fr": chosen on the first screen (index.html sets
-// window.LANG), or ?lang=fr in the address. The game waits for it.
-const lang = () => window.LANG || "en";
-const TX = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts.js
-
 // Only real people ride: no fake riders. The others are added from live.js.
 const ride = R.createRide({ now: 0, fakes: false });
 const me = R.you(ride);
-// You start at the bus stop: 10 s of the stop, then 10 s with your card out, then a straight cut to the bus. The rules say 2 to 3 minutes: 120000 + Math.random() * 60000.
-// rules.js has it after 4 s, for the other prototypes.
+// Riding alone (not LIVE), the bus comes after 20 s: 10 s of the stop, then
+// 10 s with your card out. On the live bus joinLoop() sets the real time.
 ride.nextStopAt = 20000;
 
-// --- Loading the drawings ------------------------------------------------------
-// Every drawing fills a whole 2544 x 590 canvas, which is a lot of memory
-// for 18 drawings. So each one is loaded on its own, cut down
-// to the box its drawing actually fills, and the full frames are let go.
+// --- Loading the drawings --------------------------------------------------------
+// The drawings have no filter baked in. Each one is loaded, cut down to the
+// box it fills, and given the dreamcore filter (bake). `sprites` holds them
+// by name as { x, y, w, h, frames }, x and y being where the box sits on
+// the bus canvas.
 const sprites = {};
-// The "naked" drawings (../bus/naked/, no filter baked in), one picture each;
-// dreamcore-assets.js gives each one Sarah's dreamcore filter while loading.
 const RIDE = "bus-ride/", STOP = "bus-stop/", OTHER = "background-assets/";   // resized-assets is sorted into folders
 const TO_LOAD = [
   ["window", RIDE + "Window.png"], ["interior", RIDE + "InteriorBus.png"], ["seats", RIDE + "FrontSeats.png"],
@@ -155,9 +168,9 @@ function loadAll() {
   let asked = 0;
   const next = () => {
     if (asked === TO_LOAD.length) return;
-    const [key, src, white] = TO_LOAD[asked++];
-    loadImage(A + src, img => {
-      bake(img, white).then(s => {
+    const [key, src] = TO_LOAD[asked++];
+    loadImage(ASSETS + src, img => {
+      bake(img).then(s => {
         const [px, py] = (window.ASSET_POS || {})[src.split("/").pop()] || [0, 0];   // back where it sat on the full canvas
         s.x += px; s.y += py;
         sprites[key] = s;
@@ -168,79 +181,48 @@ function loadAll() {
   for (let n = 0; n < 3; n++) next();
 }
 
-// Crop every frame to the box the drawing fills. Clouds are drawn pink;
-// `white` turns them white, keeping a little of their shading
-// (like CSS grayscale(1) brightness(1.7) contrast(0.85)).
+// Cut the picture down to the box the drawing fills, then filter it.
 // The crop is done on the pixels themselves, with no canvas in between:
-// Safari on iPhone swapped red and blue when big frames went from one
+// Safari on iPhone swapped red and blue when big pictures went from one
 // canvas to another (the blue bus came out orange).
-async function bake(img, white) {
-  const frames = img.gifProperties
-    ? img.gifProperties.frames.map(f => ({ data: f.image, delay: f.delay || 100 }))
-    : [{ data: img.canvas.getContext("2d").getImageData(0, 0, img.width, img.height), delay: 1000 }];
+async function bake(img) {
   const w = img.width, h = img.height;
+  const d = img.canvas.getContext("2d").getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
-  for (const { data } of frames) {
-    const d = data.data;
-    for (let y = 0; y < h; y++) {
-      const row = y * w * 4;
-      for (let x = 0; x < w; x++) {
-        if (d[row + x * 4 + 3]) {
-          if (x < x0) x0 = x; if (x > x1) x1 = x;
-          if (y < y0) y0 = y; if (y > y1) y1 = y;
-        }
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (d[(y * w + x) * 4 + 3]) {
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
     }
   }
   if (x1 < 0) { x0 = y0 = 0; x1 = y1 = 0; }
   const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-  const out = await Promise.all(frames.map(({ data }) => {
-    if (white) whiten(data, x0, y0, x1, y1);
-    const crop = new ImageData(bw, bh);
-    for (let y = 0; y < bh; y++) {
-      const from = ((y0 + y) * w + x0) * 4;
-      crop.data.set(data.data.subarray(from, from + bw * 4), y * bw * 4);
-    }
-    return crop;
-  }));
+  const crop = new ImageData(bw, bh);
+  for (let y = 0; y < bh; y++) {
+    const from = ((y0 + y) * w + x0) * 4;
+    crop.data.set(d.subarray(from, from + bw * 4), y * bw * 4);
+  }
   // The filter turns one picture into a few, with moving grain.
-  let crops = out, delays = frames.map(f => f.delay);
-  if (DreamAssets.on && out.length === 1) {
+  let crops = [crop];
+  if (DreamAssets.on) {
     await new Promise(r => setTimeout(r, 0));   // a short break, so the page can paint
-    crops = DreamAssets.apply(out[0]);
-    delays = crops.map(() => DreamAssets.DELAY);
+    crops = DreamAssets.apply(crop);
   }
-  const pics = await Promise.all(crops.map(crop => {
-    if (window.createImageBitmap) return createImageBitmap(crop);
-    const c = document.createElement("canvas"); // older browsers
-    c.width = bw; c.height = bh;
-    c.getContext("2d").putImageData(crop, 0, 0);
-    return c;
+  const frames = await Promise.all(crops.map(c => {
+    if (window.createImageBitmap) return createImageBitmap(c);
+    const canvas = document.createElement("canvas");   // older browsers
+    canvas.width = bw; canvas.height = bh;
+    canvas.getContext("2d").putImageData(c, 0, 0);
+    return canvas;
   }));
-  return { x: x0, y: y0, w: bw, h: bh, frames: pics, delays, total: delays.reduce((a, b) => a + b, 0) };
+  return { x: x0, y: y0, w: bw, h: bh, frames };
 }
 
-function whiten(data, x0, y0, x1, y1) {
-  const d = data.data, w = data.width;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const i = (y * w + x) * 4;
-    if (!d[i + 3]) continue;
-    const g = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
-    const v = ((Math.min(1, g * 1.7) - 0.5) * 0.85 + 0.5) * 255;
-    d[i] = d[i + 1] = d[i + 2] = v;
-  }
-}
-
-// The frame of a GIF to show at time t (all GIFs keep looping).
-function frameOf(s, t) {
-  if (s.frames.length === 1) return s.frames[0];
-  let m = t % s.total;
-  for (let i = 0; i < s.delays.length; i++) { m -= s.delays[i]; if (m < 0) return s.frames[i]; }
-  return s.frames[0];
-}
-// Draw a drawing where it sits on the bus canvas, shifted by (dx, dy).
-function paint(ctx, s, dx = 0, dy = 0) {
-  ctx.drawImage(frameOf(s, millis()), s.x + dx, s.y + dy, s.w, s.h);
+// Draw a drawing where it sits on the bus canvas, moved by (dx, dy).
+function paint(ctx, s, now, dx = 0, dy = 0) {
+  ctx.drawImage(DreamAssets.frame(s, now), s.x + dx, s.y + dy, s.w, s.h);
 }
 
 // --- Smooth moves (like CSS transitions) -----------------------------------------
@@ -266,28 +248,81 @@ const meX = new Tween(600, easeInOut);
 const walkers = new Map();                 // rider id -> Tween of their x, while standing
 let meBobAt = -1e9;                        // when you last took a step
 
-// --- The clear window, and the view centred on it -----------------------------
+// --- Screen layout ---------------------------------------------------------------
+// The view (980 x 650 units) is as big as fits, in the middle of the screen.
+// The road, the sky and the bus carry on past it to the screen edges.
+let zoom = 1, viewLeft = 0, viewTop = 0;   // view units to screen pixels, and where the view starts
+function layout() {
+  const vw = Math.min(width, height * VIEW_W / VIEW_H);
+  zoom = vw / VIEW_W;
+  viewLeft = (width - vw) / 2;
+  viewTop = (height - VIEW_H * zoom) / 2;
+}
+const screenLeft = () => -viewLeft / zoom;               // the screen edges, in view units
+const screenRight = () => (width - viewLeft) / zoom;
+const touchScreen = () => matchMedia("(pointer: coarse)").matches;
+const smallScreen = () => matchMedia("(max-height: 500px), (max-width: 700px)").matches;
+const portrait = () => touchScreen() && height > width;
+
+// --- Bus motion ------------------------------------------------------------------
+// The road, the clouds and the bus's bounce only run while the bus drives:
+// they all follow `drive`, which stands still at the stops.
+const STOP_PAUSE = 4000;
+let drive = 0, lastMillis = 0, stoppedUntil = 0;
+// The clouds follow `sky`: like `drive`, but barely moving while you wait at the stop.
+let sky = 0;
+const SKY_AT_STOP = 0.3;
+const atStop = () => me.where === "queue" && !ride.over;
+
+// Keyframes of the bounce, 1.7 s: [time, lift (units), tilt (deg)]; and the
+// shadow's [time, width scale, height scale, opacity].
+const WIGGLE = [[0, 0, 0], [0.2, -3.54, -0.12], [0.45, 1.18, 0.08], [0.7, -2.36, 0.14], [1, 0, 0]];
+const SHADOW_KEYS = [[0, 1, 1, 1], [0.2, 0.985, 0.9, 0.85], [0.45, 1.005, 1.03, 1], [0.7, 0.99, 0.93, 0.9], [1, 1, 1, 1]];
+function keyframe(keys, t) {
+  const p = (t % 1700) / 1700;
+  let i = 0;
+  while (keys[i + 1][0] < p) i++;
+  const [a, b] = [keys[i], keys[i + 1]];
+  const e = easeInOut((p - a[0]) / (b[0] - a[0]));
+  return a.map((v, n) => v + (b[n] - v) * e).slice(1);
+}
+
+// From screen to the view, and from the view to the bus (with its bounce).
+function toView(g = window) {
+  g.translate(viewLeft, viewTop);
+  g.scale(zoom);
+}
+function toBus(g, now) {
+  toView(g);
+  g.translate(-viewX.at(now), BUS_TOP);
+  const [lift, tilt] = keyframe(WIGGLE, drive);
+  g.translate(0.5 * W, 0.9 * H + lift);
+  g.rotate(radians(tilt));
+  g.translate(-0.5 * W, -0.9 * H);
+}
+
+// --- The clear window, and the view centred on it --------------------------------
 let shownWindow = -1;
 function centreView(now, instant) {
   const i = me.where === "bus" ? windowOf(me.row) : 1;
   if (i === shownWindow) return;
   shownWindow = i;
-  const right = (windows[i + 1] ?? windows[i] + 302) - 32;
-  viewX.set((windows[i] + right) / 2 - VIEW_W / 2, now, instant);
-  holeL.set(windows[i], now, instant);
-  holeR.set(windows[i + 1] ?? W, now, instant);
+  const right = (WINDOWS[i + 1] ?? WINDOWS[i] + 302) - 32;
+  viewX.set((WINDOWS[i] + right) / 2 - VIEW_W / 2, now, instant);
+  holeL.set(WINDOWS[i], now, instant);
+  holeR.set(WINDOWS[i + 1] ?? W, now, instant);
   fresh = null;
 }
 
-// --- The story, written on the windows ------------------------------------------
+// --- The story, written on the windows -------------------------------------------
 // Everything (actions, the stops, what happens between people) on the window
 // to the right of yours; at the very back of the bus, on the one to its left.
 const KEEP = 9;
 const logs = { actions: [], mixes: [] };
 let fresh = null;                          // the newest line fades in
 const pane = n => {
-  const left = windows[n];
-  const l = left + 30, r = (windows[n + 1] ?? left + 302) - 32 - 30;
+  const left = WINDOWS[n];
+  const l = left + 30, r = (WINDOWS[n + 1] ?? left + 302) - 32 - 30;
   return { x: l, y: 125, w: r - l, h: 290 - 125 };
 };
 function write(line) {
@@ -312,15 +347,12 @@ function wrap(g, text, width) {
 // How each kind of line looks, from loudest to quietest: the stop as a
 // heading, your own lines, what others do, then who gets on and off. All in
 // the same ink; the names keep their person's colour.
-const INK_TEXT = "#1C2B1C";   // the text's ink, almost black with a little green
 const LINE_STYLE = {
-  heading: { size: 1.3, bold: true, colour: INK_TEXT },    // "The bus stops at …"
-  mine:    { size: 1.05, bold: true, colour: INK_TEXT },   // what you did
-  act:     { size: 1, bold: false, colour: INK_TEXT },     // what the others do
-  info:    { size: 0.85, bold: false, colour: INK_TEXT },  // who gets on and off, smaller
+  heading: { size: 1.3, bold: true },    // "The bus stops at …"
+  mine:    { size: 1.05, bold: true },   // what you did
+  act:     { size: 1, bold: false },     // what the others do
+  info:    { size: 0.85, bold: false },  // who gets on and off, smaller
 };
-// Names in the colour of the person.
-const NAME_COLOUR = { blue: "#7fb2ff", orange: "#ff8c26", brown: "#ffbf7a" };
 function styleOf(line) {
   if (line.mine) return LINE_STYLE.mine;
   if (line.kind === "act") return LINE_STYLE.act;
@@ -328,27 +360,21 @@ function styleOf(line) {
   return LINE_STYLE.info;
 }
 // The rules write each name in your language ("Lemon", "Citron"…) with an
-// invisible mark first, so only real names get coloured (not "Plum" in "Plum
-// Lane"). Lines from an older page still have names in capitals: niceText
-// marks those.
-const niceName = name => name[0] + name.slice(1).toLowerCase();
-const MARK = R.MARK;
+// invisible mark (R.MARK) first, so only real names get coloured (not "Plum"
+// in "Plum Lane").
 const myName = r => R.nameIn(r.name, lang());
-function riderNamed(word) {
-  const w = word.slice(word.indexOf(MARK) + 1);   // "l'aura de ​Citron," -> "Citron,"
-  return ride.riders.find(r => { const n = myName(r); return w.startsWith(n) && !/[\p{L}\p{M}]/u.test(w[n.length] ?? ""); })
-    || ride.riders.find(r => r.name === w.replace(/[^A-Za-z]/g, "").toUpperCase());
-}
-const niceText = text => text.replace(/\b[A-Z]{2,}\b/g, w => ride.riders.some(r => r.name === w) ? MARK + myName({ name: w }) : w);
+// The colour of a word: pink for a name, blue for yours, null for other words.
 function nameColour(word) {
-  if (!word.includes(MARK)) return null;
-  const r = riderNamed(word);
+  if (!word.includes(R.MARK)) return null;
+  const w = word.slice(word.indexOf(R.MARK) + 1);   // "l'aura de ​Citron," -> "Citron,"
+  const startsWithName = r => w.startsWith(myName(r)) && !/[\p{L}\p{M}]/u.test(w[myName(r).length] ?? "");
+  const r = ride.riders.find(startsWithName);
   if (!r) return null;
   return r === me ? MY_NAME_FILL : NAME_FILL;
 }
 
 // Lines stack from the bottom of the pane; only whole lines that fit are shown.
-function drawPane(g, box, log) {
+function drawPane(g, box, log, now) {
   const base = smallScreen() ? 0.0095 * W : 0.0075 * W;
   const gap = 0.002 * W;
   const ctx = g.drawingContext;
@@ -360,18 +386,18 @@ function drawPane(g, box, log) {
     const line = log[n], st = styleOf(line), size = base * st.size, lead = size * 1.12;
     g.textSize(size);
     g.textStyle(st.bold ? BOLD : NORMAL);
-    const rows = wrap(g, niceText(line.text), box.w);
+    const rows = wrap(g, line.text, box.w);
     const extra = st === LINE_STYLE.heading ? gap * 2 : 0;   // room above a heading
     const top = bottom - rows.length * lead;
     if (top < box.y && n < log.length - 1) break;
-    const fade = line === fresh ? 1 - Math.pow(1 - Math.min(1, (millis() - line.at) / 1200), 2) : 1;
+    const fade = line === fresh ? 1 - Math.pow(1 - Math.min(1, (now - line.at) / 1200), 2) : 1;
     const space = g.textWidth(" ");
     rows.forEach((row, k) => {
       let x = box.x;
       for (const word of row.split(" ")) {
         // Names pink in a black outline, like over people's heads.
         const nameFill = nameColour(word), isName = nameFill !== null;
-        const c = color(isName ? nameFill : st.colour);
+        const c = color(isName ? nameFill : TEXT_INK);
         c.setAlpha(255 * fade);
         if (isName) {
           const o = color(NAME_OUTLINE);
@@ -390,17 +416,30 @@ function drawPane(g, box, log) {
   }
 }
 
-function drawLogs(g) {
-  const i = shownWindow, last = windows.length - 1;
+function drawLogs(g, now) {
+  const i = shownWindow, last = WINDOWS.length - 1;
   const all = [...logs.actions, ...logs.mixes].sort((a, b) => a.at - b.at).slice(-KEEP);
-  drawPane(g, pane(i === last ? i - 1 : i + 1), all);
+  drawPane(g, pane(i === last ? i - 1 : i + 1), all, now);
 }
 
-// --- Clouds, scattered at random -------------------------------------------------
-// Each layer repeats one bus-canvas-wide strip holding eight clouds (the four
-// drawings, twice): one per slot, at a random spot in the slot, random height
-// and size, and now and then one left out. Every repeat has the same layout,
-// so the drifting loop never jumps.
+// --- Outside: the road, the clouds and the birds ---------------------------------
+// Everything outside moves in jumps, like a flipbook: each layer has a
+// `speed` (units per ms) and a `step` (ms between two jumps). The road and
+// the clouds seen through the windows follow `drive`, the clouds above
+// follow `sky` (see "Bus motion").
+const ROAD = { speed: 2 * W / 60000, step: 60000 / 360 };         // two tiles a minute, 6 jumps a second
+const SKY_CLOUDS = { speed: 0.0074, step: 500, scale: 0.7 };      // above the roof, at 70% size
+const WINDOW_CLOUDS = { speed: 0.0074, step: 500 };               // seen through the windows
+// One cloud drifts past in front of the bus every 25 to 50 s of driving.
+const FRONT_CLOUD = { speed: 0.035, step: 500, every: [25000, 50000] };
+// How far a layer has moved after `time` ms.
+const moved = (time, layer) => DreamAssets.inJumps(time, layer.step) * layer.speed;
+
+// The clouds. Each layer repeats one bus-canvas-wide strip holding eight
+// clouds (the four drawings, twice): one per slot, at a random spot in the
+// slot, random height and size, and now and then one left out. Every repeat
+// has the same layout, so the drifting loop never jumps.
+let skyClouds, windowClouds;   // made in setup()
 function scatter({ dy: [dyLo, dyHi], scale: [sLo, sHi] }) {
   const drawn = [[36, 136, 127], [380, 586, 157], [758, 906, 138], [1012, 1166, 152]];  // left, right, middle y
   const SLOT = W / 8;
@@ -414,8 +453,96 @@ function scatter({ dy: [dyLo, dyHi], scale: [sLo, sHi] }) {
     };
   });
 }
-// --- Birds -------------------------------------------------------------------------
-// Sarah's yellow bird (../bus/yellow-bird-anim-8ips), cut down to one strip of
+function drawCloudStrip(ctx, layout, now) {
+  for (const l of layout) {
+    if (l.hidden) continue;
+    ctx.save();
+    ctx.translate(l.x + l.cx, l.y + l.midY);
+    ctx.scale(l.scale, l.scale);
+    ctx.translate(-l.cx, -l.midY);
+    paint(ctx, sprites["cloud" + (l.c + 1)], now);
+    ctx.restore();
+  }
+}
+// Clouds above the roof, drifting right very slowly.
+function drawSky(now) {
+  const ctx = drawingContext, s = SKY_CLOUDS.scale, tile = W * s;
+  const offset = moved(sky, SKY_CLOUDS) % tile;
+  push();
+  toView();
+  for (let n = 0; n < 3; n++) {
+    ctx.save();
+    ctx.translate(VIEW_W / 2 - 2 * tile + n * tile + offset, 4 - 82 * s);
+    ctx.scale(s, s);
+    drawCloudStrip(ctx, skyClouds, now);
+    ctx.restore();
+  }
+  pop();
+}
+// The cloud in front of the bus, at the height of the roof and the tops of
+// the windows, from the left edge of the screen to the right.
+let frontCloud = null, nextFrontCloud = 12000;
+function drawFrontCloud(ctx, now) {
+  if (!frontCloud && sky > nextFrontCloud) {
+    frontCloud = { c: 1 + Math.floor(random(4)), from: sky, y: random(40, 120), scale: random(0.7, 1) };
+  }
+  if (!frontCloud) return;
+  const s = sprites["cloud" + frontCloud.c];
+  const half = s.w * frontCloud.scale / 2;
+  const x = screenLeft() - half + moved(sky - frontCloud.from, FRONT_CLOUD);
+  if (x - half > screenRight()) {
+    frontCloud = null;
+    nextFrontCloud = sky + random(...FRONT_CLOUD.every);
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, frontCloud.y);
+  ctx.scale(frontCloud.scale, frontCloud.scale);
+  ctx.translate(-(s.x + s.w / 2), -(s.y + s.h / 2));
+  paint(ctx, s, now);
+  ctx.restore();
+}
+
+// The road. Tile n is drawn from x = 0 (the caller moves there first), every
+// second tile flipped so the edges meet. Below the drawing, its plain bottom
+// band (under the dashes, from PLAIN_TOP to H) is repeated down to `bottom`,
+// every second band upside down so they meet without a line: the same grain
+// all the way, one row of dashes. Bands overlap by a unit so no sky shows
+// between them.
+const PLAIN_TOP = 500;
+function drawRoadTile(ctx, n, bottom, now) {
+  const road = sprites.road, frame = DreamAssets.frame(road, now), band = H - PLAIN_TOP;
+  ctx.save();
+  if (n % 2) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+  paint(ctx, road, now);
+  for (let y = H - 1, m = 0; y < bottom; y += band - 1, m++) {
+    ctx.save();
+    ctx.translate(0, y);
+    if (m % 2 === 0) { ctx.translate(0, band); ctx.scale(1, -1); }
+    ctx.drawImage(frame, 0, PLAIN_TOP - road.y, road.w, band, road.x, 0, road.w, band);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+// Under the bus the road scrolls right. One loop moves two tiles (which
+// looks the same), then starts over.
+function drawRoad(now) {
+  const ctx = drawingContext;
+  const offset = moved(drive, ROAD) % (2 * W);
+  const bottom = (height - viewTop) / zoom - BUS_TOP;   // the screen's bottom, from the road's top
+  push();
+  toView();
+  for (let n = 0; n < 4; n++) {
+    ctx.save();
+    ctx.translate(VIEW_W / 2 - 3 * W + n * W + offset, BUS_TOP);
+    drawRoadTile(ctx, n, bottom, now);
+    ctx.restore();
+  }
+  pop();
+}
+
+// The birds.
+// Sarah's yellow bird (background-assets/yellow-bird.png), one strip of
 // 8 frames, 176 x 216 each, flapping at 8 frames a second. Now and then one
 // to three of them fly across the way the bus drives (right to left, so the
 // drawing is flipped to face left), in jumps like the clouds.
@@ -431,14 +558,11 @@ const FRONT_BIRD = { scale: 0.42, speed: 0.07 };
 // less than the near ones: 1 moves exactly like the bus.
 const BIRD_DEPTH = { sky: 0.6, window: 0.85, front: 1 };
 // Drawn at half the size of Sarah's 6307-wide canvas: 1.24 times the bus canvas.
-const birdPic = DreamAssets.picture(A + "background-assets/yellow-bird.png", 6307 / 2544 / 2);
+const birdPic = DreamAssets.picture(ASSETS + "background-assets/yellow-bird.png", 6307 / 2544 / 2);
 let birds = [], nextFlock = 3000;
 
-const screenLeft = () => -viewLeft / k;               // the screen edges, in view units
-const screenRight = () => (width - viewLeft) / k;
-
 function moveBirds(now) {
-  const top = -viewTop / k + 15;
+  const top = -viewTop / zoom + 15;
   if (now > nextFlock) {
     const r = random();
     const kind = r < 0.5 ? "sky" : r < 0.75 ? "window" : "front";
@@ -465,8 +589,7 @@ function drawBirds(ctx, now, kind, ox = 0, oy = 0) {
     const sc = kind === "front" ? FRONT_BIRD.scale : BIRD.scale;
     const t = now - b.start + b.phase;
     const f = Math.floor(t / (1000 / BIRD.fps)) % BIRD.frames;
-    // They move in jumps, like the clouds: BIRD.step ms between two jumps.
-    const jumped = Math.floor((now - b.start) / BIRD.step) * BIRD.step;
+    const jumped = DreamAssets.inJumps(now - b.start, BIRD.step);
     const x = b.x0 - jumped * b.speed - viewX.at(now) * BIRD_DEPTH[kind] + ox;
     const y = b.y + 6 * Math.sin((jumped + b.phase) / 400) + oy;
     ctx.save();
@@ -477,115 +600,22 @@ function drawBirds(ctx, now, kind, ox = 0, oy = 0) {
   }
 }
 
-// --- The driver ----------------------------------------------------------------------
+// --- The driver ------------------------------------------------------------------
 // Driver.png and Volant.png (the steering wheel) are drawn on a 6307 x 1462
 // canvas, the bus canvas at 2.48 times the size. They were cut down to their
 // drawings (driver-small.png, volant-driver.png); `at` is where that cut sits
 // on the big canvas. The driver sits behind the small front window.
 const BIG = W / 6307;
 const driverParts = [["bus-ride/driver-small.png", 502, 420], ["bus-ride/volant-driver.png", 494, 672]].map(([src, x, y]) =>
-  ({ pic: DreamAssets.picture(A + src, 1 / BIG), x, y }));
-function drawDriver(ctx) {
+  ({ pic: DreamAssets.picture(ASSETS + src, 1 / BIG), x, y }));
+function drawDriver(ctx, now) {
   for (const { pic, x, y } of driverParts) {
     if (!pic.frames.length) continue;
-    ctx.drawImage(DreamAssets.frame(pic, millis()), x * BIG, y * BIG, pic.w * BIG, pic.h * BIG);
+    ctx.drawImage(DreamAssets.frame(pic, now), x * BIG, y * BIG, pic.w * BIG, pic.h * BIG);
   }
 }
 
-// --- A cloud in front of the bus ---------------------------------------------------
-// Every 25 to 50 seconds of driving, one cloud drifts past in front of the
-// bus, at the height of the roof and the tops of the windows, in jumps like
-// the others (and standing still at the stops, like them).
-const FRONT_CLOUD = { speed: 0.035, step: 500, every: [25000, 50000] };   // units per ms of driving
-let frontCloud = null, nextFrontCloud = 12000;
-
-function drawFrontCloud(ctx) {
-  if (!frontCloud && sky > nextFrontCloud) {
-    frontCloud = { c: 1 + Math.floor(random(4)), from: sky, y: random(40, 120), scale: random(0.7, 1) };
-  }
-  if (!frontCloud) return;
-  const s = sprites["cloud" + frontCloud.c];
-  const jumped = Math.floor((sky - frontCloud.from) / FRONT_CLOUD.step) * FRONT_CLOUD.step;
-  const half = s.w * frontCloud.scale / 2;
-  const x = screenLeft() - half + jumped * FRONT_CLOUD.speed;
-  if (x - half > screenRight()) {
-    frontCloud = null;
-    nextFrontCloud = sky + random(...FRONT_CLOUD.every);
-    return;
-  }
-  ctx.save();
-  ctx.translate(x, frontCloud.y);
-  ctx.scale(frontCloud.scale, frontCloud.scale);
-  ctx.translate(-(s.x + s.w / 2), -(s.y + s.h / 2));
-  paint(ctx, s);
-  ctx.restore();
-}
-
-let skyClouds, windowClouds;
-function drawCloudStrip(ctx, layout) {
-  for (const l of layout) {
-    if (l.hidden) continue;
-    ctx.save();
-    ctx.translate(l.x + l.cx, l.y + l.midY);
-    ctx.scale(l.scale, l.scale);
-    ctx.translate(-l.cx, -l.midY);
-    paint(ctx, sprites["cloud" + (l.c + 1)]);
-    ctx.restore();
-  }
-}
-
-// --- Screen layout --------------------------------------------------------------
-// The view (980 x 650 units) is as big as fits, in the middle of the screen.
-// The road, the sky and the bus carry on past it to the screen edges.
-let k = 1, viewLeft = 0, viewTop = 0;
-function layout() {
-  const vw = Math.min(width, height * VIEW_W / VIEW_H);
-  k = vw / VIEW_W;
-  viewLeft = (width - vw) / 2;
-  viewTop = (height - VIEW_H * k) / 2;
-}
-const touchScreen = () => matchMedia("(pointer: coarse)").matches;
-const smallScreen = () => matchMedia("(max-height: 500px), (max-width: 700px)").matches;
-const portrait = () => touchScreen() && height > width;
-
-// --- Bus motion -------------------------------------------------------------------
-// The road, the clouds and the bus's bounce only run while the bus drives:
-// they all follow `drive`, which stands still at the stops.
-const STOP_PAUSE = 4000;
-let drive = 0, lastMillis = 0, stoppedUntil = 0;
-// The clouds follow `sky`: like `drive`, but barely moving while you wait at the stop.
-let sky = 0;
-const SKY_AT_STOP = 0.3;
-const atStop = () => me.where === "queue" && !ride.over;
-
-// Keyframes of the bounce, 1.7 s: [time, lift (units), tilt (deg)]; and the
-// shadow's [time, width scale, height scale, opacity].
-const WIGGLE = [[0, 0, 0], [0.2, -3.54, -0.12], [0.45, 1.18, 0.08], [0.7, -2.36, 0.14], [1, 0, 0]];
-const SHADOW_KEYS = [[0, 1, 1, 1], [0.2, 0.985, 0.9, 0.85], [0.45, 1.005, 1.03, 1], [0.7, 0.99, 0.93, 0.9], [1, 1, 1, 1]];
-function keyframe(keys, t) {
-  const p = (t % 1700) / 1700;
-  let i = 0;
-  while (keys[i + 1][0] < p) i++;
-  const [a, b] = [keys[i], keys[i + 1]];
-  const e = easeInOut((p - a[0]) / (b[0] - a[0]));
-  return a.map((v, n) => v + (b[n] - v) * e).slice(1);
-}
-
-// From screen to the view, and from the view to the bus (with its bounce).
-function toView(g = window) {
-  g.translate(viewLeft, viewTop);
-  g.scale(k);
-}
-function toBus(g, now) {
-  toView(g);
-  g.translate(-viewX.at(now), BUS_TOP);
-  const [lift, tilt] = keyframe(WIGGLE, drive);
-  g.translate(0.5 * W, 0.9 * H + lift);
-  g.rotate(radians(tilt));
-  g.translate(-0.5 * W, -0.9 * H);
-}
-
-// --- p5 -------------------------------------------------------------------------
+// --- p5: setup, start and every frame --------------------------------------------
 let frost, blurWorks, shadowImg, mainCanvas;
 
 function setup() {
@@ -605,11 +635,11 @@ function setup() {
   blurWorks = tc.getImageData(2, 4, 1, 1).data[3] > 0;
   skyClouds = scatter({ dy: [-35, 25], scale: [0.7, 1.15] });
   windowClouds = scatter({ dy: [-10, 140], scale: [0.8, 1.2] });   // seen through the windows
-  shadowImg = makeShadow();
+  shadowImg = shadowPicture();
   // Wait until the loading bird is on screen and flapping before the heavy
   // work starts: an animation that never got shown once can't start later.
   const birdPng = new Image();
-  birdPng.src = A + "background-assets/yellow-bird.png";
+  birdPng.src = ASSETS + "background-assets/yellow-bird.png";
   const birdShown = birdPng.decode().catch(() => {})
     .then(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 300)))));
   Promise.all([document.fonts.load(`20px "${FONT}"`, "Aéà"), document.fonts.load(`bold 20px "${FONT}"`, "Aéà"), DreamAssets.ready, birdShown]).finally(loadAll);
@@ -620,9 +650,15 @@ const MIN_LOADING = 2000;
 function start() {
   const left = MIN_LOADING - millis();
   if (left > 0) { setTimeout(start, left); return; }
-  if (!window.LANG) { window.askLanguage?.({ clouds: [1, 2, 3, 4].map(n => sprites["cloud" + n]), bird: birdPic, delay: DreamAssets.DELAY }); setTimeout(start, 100); return; }   // loaded: the birds bring the languages
+  if (!window.LANG) {
+    // Loaded: the birds bring the languages (index.html), with the game's
+    // own filtered clouds and bird.
+    window.askLanguage?.({ clouds: [1, 2, 3, 4].map(n => sprites["cloud" + n]), bird: birdPic });
+    setTimeout(start, 100);
+    return;
+  }
   ride.lang = lang();
-  ride.stops = TX().stops;   // without the live bus; joinLoop() puts the real stops
+  ride.stops = texts().stops;   // without the live bus; joinLoop() puts the real stops
   document.getElementById("loading-bird")?.remove();
   cardPrintPicture();   // ready before the card comes out
   routePicture(0); markerPicture();   // and the route map, before the bus
@@ -630,10 +666,10 @@ function start() {
   if (LIVE) joinLoop();
   lastMillis = millis();
   centreView(0, true);
-  meX.set(standX(me.row) - drawnOn[me.colour].stand, 0, true);
+  meX.set(standX(me.row) - DRAWN_ON[me.colour].stand, 0, true);
   const todo = R.yourAction(me.action, lang());
-  write({ text: TX().welcome(R.who(me, lang()), ride.stops[0], busLine, todo), row: null, mine: true });
-  write({ text: TX().ride3(ride.stops.at(-1)), row: null, mine: true });
+  write({ text: texts().welcome(R.who(me, lang()), ride.stops[0], busLine, todo), row: null, mine: true });
+  write({ text: texts().ride3(ride.stops.at(-1)), row: null, mine: true });
   ready = true;
 }
 
@@ -644,7 +680,7 @@ function windowResized() {
 }
 
 // The bus's shadow on the road, drawn once: soft, dark blue, see-through.
-function makeShadow() {
+function shadowPicture() {
   const s = 0.5;
   const c = document.createElement("canvas");
   c.width = W * s; c.height = H * s;
@@ -661,7 +697,7 @@ function makeShadow() {
 
 function draw() {
   const now = millis();
-  background("#87a4ad");
+  background(SKY_BLUE);
   if (!ready) { drawLoading(); return; }
   if (portrait()) { drawTurn(); return; }
 
@@ -671,18 +707,20 @@ function draw() {
   for (const line of R.tick(ride, t)) {
     centreView(now);
     write(line);
-    if (line.stop) { stoppedUntil = t + STOP_PAUSE * speed; }
+    if (line.stop) { stoppedUntil = t + STOP_PAUSE * SPEED; }
   }
   centreView(now);
   const stopped = ride.over || (!atStop() && t < stoppedUntil);   // at the bus stop the sky always drifts
-  if (!stopped) drive += now - lastMillis;
-  if (!stopped) sky += (now - lastMillis) * (atStop() ? SKY_AT_STOP : 1);
+  if (!stopped) {
+    drive += now - lastMillis;
+    sky += (now - lastMillis) * (atStop() ? SKY_AT_STOP : 1);
+  }
   lastMillis = now;
 
   if (atStop()) { drawStop(now, t); return; }
 
-  drawRoad();
-  drawSky();
+  drawRoad(now);
+  drawSky(now);
   moveBirds(now);
   push();
   toView();
@@ -692,14 +730,14 @@ function draw() {
   drawBus(now);
   push();
   toView();
-  drawFrontCloud(drawingContext);
+  drawFrontCloud(drawingContext, now);
   drawBirds(drawingContext, now, "front");
   pop();
-  drawRoute(t);   // the bus's way, above it: stops passed filled in
+  drawRoute(now, t);   // the bus's way, above it: stops passed filled in
   drawButtons(now);
 }
 
-// --- The bus stop -------------------------------------------------------------------
+// --- The bus stop ----------------------------------------------------------------
 // While you wait in the line, the view is the stop: the shelter on its
 // sidewalk, the first three people of the line on the bench (you always among
 // them) with their names, and on the shelter's blue panel the stop, the time
@@ -743,7 +781,7 @@ function benchRiders() {
 
 function drawStop(now, t) {
   const ctx = drawingContext;
-  drawSky();
+  drawSky(now);
   moveBirds(now);
   push();
   toView();
@@ -753,28 +791,16 @@ function drawStop(now, t) {
   toStop();
   // The road below the sidewalk, standing still, across the whole screen
   // (every second tile flipped so the edges meet, like on the bus).
-  const road = sprites.road;
-  const stopX = sx => STOP_CX + ((sx - viewLeft) / k - VIEW_W / 2) / STOP_SCALE;
+  const stopX = sx => STOP_CX + ((sx - viewLeft) / zoom - VIEW_W / 2) / STOP_SCALE;
+  const bottom = H + STOP_LIFT + ((height - viewTop) / zoom - VIEW_H) / STOP_SCALE - ROAD_DOWN;
   for (let n = Math.floor(stopX(0) / W) - 1; n * W < stopX(width); n++) {
     ctx.save();
     ctx.translate(n * W, ROAD_DOWN);
-    if (n % 2) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    paint(ctx, road);
-    // Its plain bottom band (under the dashes) again below it, down to the
-    // bottom of the screen: every second one upside down.
-    const band = H - PLAIN_TOP, frame = frameOf(road, now);
-    const bottom = H + STOP_LIFT + ((height - viewTop) / k - VIEW_H) / STOP_SCALE - ROAD_DOWN;
-    for (let y = H - 1, m = 0; y < bottom; y += band - 1, m++) {
-      ctx.save();
-      ctx.translate(0, y);
-      if (m % 2 === 0) { ctx.translate(0, band); ctx.scale(1, -1); }
-      ctx.drawImage(frame, 0, PLAIN_TOP - road.y, road.w, band, road.x, 0, road.w, band);
-      ctx.restore();
-    }
+    drawRoadTile(ctx, n, bottom, now);
     ctx.restore();
   }
-  paint(ctx, sprites.StopGround);
-  paint(ctx, sprites.StopShelter);
+  paint(ctx, sprites.StopGround, now);
+  paint(ctx, sprites.StopShelter, now);
   // Everyone at the stop, left to right, with where their head is, so the ones
   // next to you can show their names.
   const people = [];
@@ -784,13 +810,13 @@ function drawStop(now, t) {
     ctx.save();
     ctx.translate(STAND[j].x, STAND[j].feet);
     ctx.scale(STAND_SCALE, STAND_SCALE);
-    ctx.drawImage(frameOf(s, now), -s.w / 2, -s.h, s.w, s.h);
+    ctx.drawImage(DreamAssets.frame(s, now), -s.w / 2, -s.h, s.w, s.h);
     ctx.restore();
     people.push({ r, x: STAND[j].x, y: STAND[j].feet - s.h * STAND_SCALE });
   });
   bench.forEach((r, j) => {
     const s = sprites[FILE[r.colour] + "Stop"];
-    paint(ctx, s, BENCH[j] - s.x);
+    paint(ctx, s, now, BENCH[j] - s.x);
     people.push({ r, x: BENCH[j] + s.w / 2, y: s.y });
   });
   // Strangers at the stop: no names yet, everyone is only a question mark.
@@ -800,24 +826,24 @@ function drawStop(now, t) {
 
   push();
   toView();
-  drawFrontCloud(ctx);
+  drawFrontCloud(ctx, now);
   drawBirds(ctx, now, "front");
   pop();
   drawCard(ctx, now, t);
 }
 
-// --- The bus card --------------------------------------------------------------------
+// --- The bus card ----------------------------------------------------------------
 // When the bus is coming, you take out your bus card: it shows in the middle
 // of the screen for the last CARD_TIME of the wait, with the little birds
 // around its edge flapping (3 drawings, card-bird-anim in naked assets).
 // card-small.png and card-birds-*.png are cut from the 6307 x 1462 drawings,
 // all to the same box, so they sit on top of each other.
 const CARD_TIME = 10000, CARD_FADE = 250, CARD_BIRD_FPS = 4;
-const cardPic = DreamAssets.picture(A + "bus-pass/card-small.png", 1);
-const cardText = DreamAssets.picture(A + "bus-pass/card-text.png", 1);   // exemple-text-manuscrit: name, dates, place, signature
+const cardPic = DreamAssets.picture(ASSETS + "bus-pass/card-small.png", 1);
+const cardText = DreamAssets.picture(ASSETS + "bus-pass/card-text.png", 1);   // exemple-text-manuscrit: name, dates, place, signature
 // The birds around the card: one sheet of 3 frames side by side, each cut to
 // CARD_BIRD_BOX ([x, y, w, h]) on the 1200 x 787 card.
-const cardBirds = DreamAssets.picture(A + "bus-pass/card-birds-sheet.png", 1);
+const cardBirds = DreamAssets.picture(ASSETS + "bus-pass/card-birds-sheet.png", 1);
 const CARD_BIRD_FRAMES = 3, CARD_BIRD_BOX = [57, 53, 1086, 687];
 // The stop behind the card goes blurry while the card is out (`a`: 0 to 1).
 // Where the browser has no blur filter, it's shrunk and stretched instead.
@@ -870,8 +896,8 @@ const CARD_ROWS = [210, 252, 298, 343];   // the baseline of each label, from th
 // Each paragraph: [title, text]. The first one is the action you're given for
 // the ride, with its short order. The words are in texts.js (card, orders).
 const CARD_PARAS = () => [
-  [R.yourAction(me.action, lang()).toUpperCase(), TX().orders[me.action]],
-  [TX().card.head, TX().card.important],
+  [R.yourAction(me.action, lang()).toUpperCase(), texts().orders[me.action]],
+  [texts().card.head, texts().card.important],
 ];
 let cardPrint = null;
 function cardPrintPicture() {
@@ -882,19 +908,19 @@ function cardPrintPicture() {
   c.width = 1200; c.height = 787;
   const g = c.getContext("2d", { willReadFrequently: true });
   g.fillStyle = CARD_INK;
-  const L = 605, R = 1035, MID = (L + R) / 2;
+  const left = 605, right = 1035, mid = (left + right) / 2;   // the printed column
   const font = (style, px) => { g.font = `${style} ${px}px "${CARD_FONT}"`; };
   const dots = (x0, x1, y) => { for (let x = x0; x < x1; x += 6) g.fillRect(x, y - 1.5, 2, 2); };
   g.textAlign = "center";
-  const words = TX().card;
-  font("bold", 17); g.fillText(words.title, MID, 158);
-  font("bold", 15); g.fillText(words.number, MID, 180);
+  const words = texts().card;
+  font("bold", 17); g.fillText(words.title, mid, 158);
+  font("bold", 15); g.fillText(words.number, mid, 180);
   g.textAlign = "left";
   font("", 14);
   for (const [i, y] of CARD_ROWS.entries()) {
     const label = words.rows[i];
-    g.fillText(label, L, y);
-    dots(L + g.measureText(label).width + 6, R, y);
+    g.fillText(label, left, y);
+    dots(left + g.measureText(label).width + 6, right, y);
   }
   let y = 390;
   const lines = (text, style, px = 13) => {
@@ -902,43 +928,35 @@ function cardPrintPicture() {
     let line = "";
     for (const word of text.split(" ")) {
       const next = line ? line + " " + word : word;
-      if (g.measureText(next).width > R - L && line) { g.fillText(line, L, y); y += px + 4; line = word; }
+      if (g.measureText(next).width > right - left && line) { g.fillText(line, left, y); y += px + 4; line = word; }
       else line = next;
     }
-    g.fillText(line, L, y);
+    g.fillText(line, left, y);
   };
-  CARD_PARAS().forEach(([title, text, bold], i) => {
+  CARD_PARAS().forEach(([title, text], i) => {
     const big = i === 0;                  // your action, bigger
     g.textAlign = "center";
     let px = big ? 22 : 14;
     font("bold", px);
-    while (g.measureText(title).width > R - L && px > 12) font("bold", --px);   // long actions shrink to fit
-    g.fillText(title, MID, y);
+    while (g.measureText(title).width > right - left && px > 12) font("bold", --px);   // long actions shrink to fit
+    g.fillText(title, mid, y);
     y += big ? 32 : 22;
-    if (big) { font("", 20); g.fillText(text, MID, y); y += 46; return; }
+    if (big) { font("", 20); g.fillText(text, mid, y); y += 46; return; }
     g.textAlign = "left";
     lines(text, "");
-    if (bold) { y += 19; lines(bold, "bold"); }
     y += 30;
   });
-  dots(L, R, 678);
+  dots(left, right, 678);
   g.textAlign = "center";
   font("italic", 12);
-  g.fillText(words.signature, MID, 696);
+  g.fillText(words.signature, mid, 696);
   g.fillText(words.photo, 345, 655);
-  let frames = [c];
-  if (DreamAssets.on) frames = DreamAssets.apply(g.getImageData(0, 0, c.width, c.height), 1, true).map(d => {
-    const f = document.createElement("canvas");
-    f.width = c.width; f.height = c.height;
-    f.getContext("2d").putImageData(d, 0, 0);
-    return f;
-  });
-  return cardPrint = { frames };
+  return cardPrint = DreamAssets.filterCanvas(c, 1, true);
 }
 function drawCard(ctx, now, t) {
   const left = ride.nextStopAt - t;
   if (left > CARD_TIME || !cardPic.frames.length) return;
-  const shown = (CARD_TIME - left) / speed;          // ms since it came out
+  const shown = (CARD_TIME - left) / SPEED;          // ms since it came out
   const a = easeInOut(Math.min(1, shown / CARD_FADE));
   const w = Math.min(width * 0.62, height * 0.75 * cardPic.w / cardPic.h), h = w * cardPic.h / cardPic.w;
   const x = (width - w) / 2, y = (height - h) / 2 + 20 * (1 - a);   // comes up a little
@@ -957,6 +975,7 @@ function drawCard(ctx, now, t) {
   ctx.restore();
 }
 
+// --- While loading, and "turn your phone" ----------------------------------------
 // While the drawings load, the yellow bird flaps in index.html (#loading-bird),
 // where it keeps moving even while the filter keeps the page busy. Here only
 // a note if something couldn't load.
@@ -979,58 +998,10 @@ function drawTurn() {
   textAlign(CENTER, CENTER);
   textSize(28);
   textLeading(36);
-  text(TX().turn, width / 2, height / 2);
+  text(texts().turn, width / 2, height / 2);
 }
 
-// The road scrolls right, slow and choppy (6 jumps a second, two tiles a
-// minute). Every second tile is flipped so the edges meet. Below the drawing,
-// its plain bottom band (under the dashes, y 500 to 590) is repeated down to
-// the bottom of the screen, every second band upside down so they meet
-// without a line: the same grain all the way, one row of dashes.
-const PLAIN_TOP = 500;
-function drawRoad(still = false, up = 0) {
-  const ctx = drawingContext;
-  const s = sprites.road, frame = frameOf(s, millis());
-  const band = H - PLAIN_TOP;
-  const bottom = (height - viewTop) / k;              // screen bottom, in view units
-  push();
-  toView();
-  // One loop moves two tiles (which looks the same), then starts over.
-  const offset = still ? 0 : (Math.floor(drive / (60000 / 360)) % 360) * (2 * W / 360);
-  for (let n = 0; n < 4; n++) {
-    ctx.save();
-    ctx.translate(VIEW_W / 2 - 3 * W + n * W + offset, BUS_TOP - up);
-    if (n % 2) { ctx.translate(W, 0); ctx.scale(-1, 1); }
-    paint(ctx, s);
-    // Bands overlap by a unit so no sky shows between them.
-    for (let y = H - 1, m = 0; BUS_TOP - up + y < bottom; y += band - 1, m++) {
-      ctx.save();
-      ctx.translate(0, y);
-      if (m % 2 === 0) { ctx.translate(0, band); ctx.scale(1, -1); }
-      ctx.drawImage(frame, 0, PLAIN_TOP - s.y, s.w, band, s.x, 0, s.w, band);
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-  pop();
-}
-
-// Clouds above the roof, at 70% size, drifting right very slowly in jumps.
-function drawSky() {
-  const ctx = drawingContext, s = 0.7, tile = W * s;
-  push();
-  toView();
-  const offset = (Math.floor(sky / 500) * (tile / 480)) % tile;
-  for (let n = 0; n < 3; n++) {
-    ctx.save();
-    ctx.translate(VIEW_W / 2 - 2 * tile + n * tile + offset, 4 - 82 * s);
-    ctx.scale(s, s);
-    drawCloudStrip(ctx, skyClouds);
-    ctx.restore();
-  }
-  pop();
-}
-
+// --- The bus: its shadow, the inside, the riders, the frosted glass --------------
 // The shadow slides with the bus but doesn't rock: it shrinks and fades as
 // the bus bounces up.
 function drawShadow(now) {
@@ -1053,37 +1024,37 @@ function drawBus(now) {
 
   // Inside: the glass seen from inside, the clouds outside, the bus inside,
   // the riders behind and in front of the front seats.
-  paint(ctx, sprites.window);
+  paint(ctx, sprites.window, now);
   ctx.save();
   ctx.beginPath();
   ctx.rect(180, 0, 2500 - 180, H);
   ctx.clip();
-  const offset = (Math.floor(drive / 500) * (W / 686)) % W;
+  const offset = moved(drive, WINDOW_CLOUDS) % W;
   for (let n = 0; n < 3; n++) {
     ctx.save();
     ctx.translate(-2 * W + n * W + offset, 0);
-    drawCloudStrip(ctx, windowClouds);
+    drawCloudStrip(ctx, windowClouds, now);
     ctx.restore();
   }
   drawBirds(ctx, now, "window", viewX.at(now), -BUS_TOP);   // outside, seen through the glass
   ctx.restore();
-  paint(ctx, sprites.interior);
+  paint(ctx, sprites.interior, now);
   const { back, standing, front } = riders(now);
   // Names of the people within a row of you, over their heads (drawn last).
   const near = [...back, ...standing, ...front].map(([s, dx, dy, r]) => ({ r, x: s.x + dx + s.w / 2, y: s.y + dy,
     near: me.where === "bus" && Math.abs(r.row - me.row) <= NEAR_ROWS }));
-  back.forEach(([s, dx, dy]) => paint(ctx, s, dx, dy));
-  standing.forEach(([s, dx, dy]) => paint(ctx, s, dx, dy));
+  back.forEach(([s, dx, dy]) => paint(ctx, s, now, dx, dy));
+  standing.forEach(([s, dx, dy]) => paint(ctx, s, now, dx, dy));
   if (me.where === "bus" && me.lane === R.LANE.standing) {
-    meX.set(standX(me.row) - drawnOn[me.colour].stand, now);
+    meX.set(standX(me.row) - DRAWN_ON[me.colour].stand, now);
     const since = now - meBobAt;
     const bob = since < 600 ? -0.012 * H * Math.sin(Math.PI * (since % 300) / 300) : 0;
-    paint(ctx, sprites[FILE[me.colour] + "Standing"], meX.at(now), bob);
+    paint(ctx, sprites[FILE[me.colour] + "Standing"], now, meX.at(now), bob);
     const s = sprites[FILE[me.colour] + "Standing"];
     near.push({ r: me, x: s.x + meX.at(now) + s.w / 2, y: s.y + bob, near: true });
   }
-  paint(ctx, sprites.seats);
-  front.forEach(([s, dx, dy]) => paint(ctx, s, dx, dy));
+  paint(ctx, sprites.seats, now);
+  front.forEach(([s, dx, dy]) => paint(ctx, s, now, dx, dy));
 
   // Where the frosted band is on the screen (device pixels).
   const m = ctx.getTransform();
@@ -1096,13 +1067,13 @@ function drawBus(now) {
   toBus(window, now);
   // The driver isn't frosted over like the other windows: always in sight,
   // behind a light blue tint of glass.
-  drawDriver(ctx);
+  drawDriver(ctx, now);
   noStroke();
-  fill(85, 128, 251, 50);
+  fill(...GLASS, 50);
   beginShape();
   FRONT_GLASS.forEach(([px, py]) => vertex(px, py));
   endShape(CLOSE);
-  paint(ctx, sprites.coque);
+  paint(ctx, sprites.coque, now);
   drawNames(ctx, now, near, 30);
   pop();
 }
@@ -1110,8 +1081,6 @@ function drawBus(now) {
 // Names above people's heads when you're close to them: they fade in as you
 // come near and out as you walk away. `people`: [{ r, x, y, near }], x the
 // middle and y the top of their head, in the current units; `size` in those units.
-const NAME_FILL = "#ff86d6", NAME_OUTLINE = "#000000";   // names over heads
-const MY_NAME_FILL = "#4f8dff";   // your own name, blue
 const NEAR_ROWS = 0;   // 0: only the people in your own row
 const nameFade = new Map();   // rider id -> Tween of how visible (0 to 1)
 function drawNames(ctx, now, people, size) {
@@ -1151,7 +1120,6 @@ function drawNames(ctx, now, people, size) {
 const NAME_RES = 1.5;
 const namePictures = new Map();
 function namePicture(name, size, fill = NAME_FILL) {
-  name = niceName(name);
   const key = name + "/" + size + "/" + fill;
   if (namePictures.has(key)) return namePictures.get(key);
   const px = size * NAME_RES, pad = Math.ceil(px * 0.3);
@@ -1173,17 +1141,8 @@ function namePicture(name, size, fill = NAME_FILL) {
   g.strokeText(name, x, y);
   g.fillStyle = fill;
   g.fillText(name, x, y);
-  let frames = [c];
-  if (DreamAssets.on) {
-    // soft: keep the halo's see-through edge instead of cutting it crisp.
-    frames = DreamAssets.apply(g.getImageData(0, 0, c.width, c.height), NAME_RES, true).map(d => {
-      const f = document.createElement("canvas");
-      f.width = c.width; f.height = c.height;
-      f.getContext("2d").putImageData(d, 0, 0);
-      return f;
-    });
-  }
-  const pic = { frames, pad };
+  // soft (true): keep the halo's see-through edge instead of cutting it crisp.
+  const pic = { ...DreamAssets.filterCanvas(c, NAME_RES, true), pad };
   if (document.fonts.check(font)) namePictures.set(key, pic);   // try again once the font is in
   return pic;
 }
@@ -1197,7 +1156,7 @@ function riders(now) {
       here.add(r.id);
       // A little sideways shuffle per rider, so people waiting together at
       // the door don't stand on top of each other.
-      const x = standX(r.row) + ((r.id % 5) - 2) * 14 - drawnOn[r.colour].stand;
+      const x = standX(r.row) + ((r.id % 5) - 2) * 14 - DRAWN_ON[r.colour].stand;
       let tw = walkers.get(r.id);
       if (!tw) { tw = new Tween(700, linear, x); walkers.set(r.id, tw); }
       tw.set(x, now);
@@ -1208,7 +1167,7 @@ function riders(now) {
     }
     const isBack = r.lane === R.LANE.window;
     const s = sprites[FILE[r.colour] + (isBack ? "Sitting" : "SittingFront")];
-    const dx = seatX[r.lane][r.row] - drawnOn[r.colour][r.lane];
+    const dx = SEAT_X[r.lane][r.row] - DRAWN_ON[r.colour][r.lane];
     (isBack ? back : front).push([s, dx, isBack ? 0 : dropFor(r.colour, r.row), r]);
   }
   for (const id of walkers.keys()) if (!here.has(id)) walkers.delete(id);
@@ -1252,15 +1211,15 @@ function drawFrost(now, a, b) {
   ctx.beginPath();
   ctx.rect(320, 0, W - 320, H);
   ctx.clip();
-  paint(ctx, sprites.window);
+  paint(ctx, sprites.window, now);
   ctx.restore();
   g.noStroke();
-  g.fill(85, 128, 251, 128);
+  g.fill(...GLASS, 128);
   g.beginShape();
   FRONT_GLASS.forEach(([px, py]) => g.vertex(px, py));
   g.endShape(CLOSE);
 
-  drawLogs(g);
+  drawLogs(g, now);
 
   // The hole: fully clear inside your window, fading out at its edges.
   const l = holeL.at(now), r = holeR.at(now);
@@ -1281,6 +1240,7 @@ function drawFrost(now, a, b) {
   image(g, 0, 0, width, height);
 }
 
+// --- The route -------------------------------------------------------------------
 // The route above the bus: four stops, the ones passed filled in, and a
 // marker for the bus. Drawn once per number of stops passed (and the marker
 // once), each put through the dreamcore filter like the drawings.
@@ -1288,16 +1248,6 @@ function drawFrost(now, a, b) {
 // own units, at ROUTE_RES pixels a unit.
 const ROUTE_RES = 0.5, ROUTE_BOX = [40, 50, 1920, 200], MARKER_R = 36;
 const routePictures = new Map();
-function filtered(c, scale) {
-  if (!DreamAssets.on) return { frames: [c] };
-  const g = c.getContext("2d", { willReadFrequently: true });
-  return { frames: DreamAssets.apply(g.getImageData(0, 0, c.width, c.height), scale, true).map(d => {
-    const f = document.createElement("canvas");
-    f.width = c.width; f.height = c.height;
-    f.getContext("2d").putImageData(d, 0, 0);
-    return f;
-  }) };
-}
 // Pixels of the picture per unit of the bus canvas, for the filter's glow and grain.
 const routeFilterScale = () => ROUTE_RES / (0.48 * VIEW_W / 1920);
 function routePicture(passed) {
@@ -1320,7 +1270,7 @@ function routePicture(passed) {
     g.fill();
     g.stroke();
   });
-  const pic = filtered(c, routeFilterScale());
+  const pic = DreamAssets.filterCanvas(c, routeFilterScale(), true);
   routePictures.set(passed, pic);
   return pic;
 }
@@ -1338,14 +1288,14 @@ function markerPicture() {
   g.arc(MARKER_R, MARKER_R, 26, 0, 2 * Math.PI);
   g.fill();
   g.stroke();
-  return markerPic = filtered(c, routeFilterScale());
+  return markerPic = DreamAssets.filterCanvas(c, routeFilterScale(), true);
 }
-function drawRoute(t) {
+function drawRoute(now, t) {
   const p = R.progress(ride, t);
   const n = Math.floor(p);
   const xs = STOP_RINGS.map(s => s[0]);
   const mx = n >= xs.length - 1 ? xs.at(-1) : xs[n] + (xs[n + 1] - xs[n]) * (p - n);
-  const now = millis(), ctx = drawingContext;
+  const ctx = drawingContext;
   const route = routePicture(ride.over ? STOP_RINGS.length : ride.nextStop), marker = markerPicture();
   const [bx, by, bw, bh] = ROUTE_BOX;
   push();
@@ -1359,30 +1309,30 @@ function drawRoute(t) {
   pop();
 }
 
-// --- Buttons ------------------------------------------------------------------
+// --- Buttons ---------------------------------------------------------------------
 // Drawn in the view, in the hand-drawn style of the bus: wobbly corners,
 // grey outline. The action button under your window; on touch screens,
 // walking buttons at either end.
 let buttons = [];
 let pressed = null, pressedAt = -1e9;
-const cqw = VIEW_W / 100;
+const PCT = VIEW_W / 100;   // 1% of the view's width
 
 function drawButtons(now) {
   const touch = touchScreen();
-  const label = ride.over ? TX().nextBus : R.yourAction(me.action, lang());
+  const label = ride.over ? texts().nextBus : R.yourAction(me.action, lang());
   const enabled = ride.over || me.where === "bus";
-  const size = (touch ? 3 : 2.4) * cqw;
+  const size = (touch ? 3 : 2.4) * PCT;
   textFont(FONT);
   textStyle(BOLD);
   textSize(size);
-  const w = textWidth(label) + 4.8 * cqw, h = size + 1 * cqw;
+  const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
   buttons = [{ id: "action", x: VIEW_W / 2 - w / 2, y: 0.745 * VIEW_H, w, h, label, size, enabled, tilt: -1, do: pressAction }];
   if (touch) {
-    const side = 5.5 * cqw, y = 0.725 * VIEW_H;
-    buttons.push({ id: "front", x: 3 * cqw, y, w: side, h: side, label: "‹", size: 4 * cqw, enabled: true, tilt: -3, do: () => walk(-1) });
-    buttons.push({ id: "back", x: VIEW_W - 3 * cqw - side, y, w: side, h: side, label: "›", size: 4 * cqw, enabled: true, tilt: 2, do: () => walk(+1) });
+    const side = 5.5 * PCT, y = 0.725 * VIEW_H;
+    buttons.push({ id: "front", x: 3 * PCT, y, w: side, h: side, label: "‹", size: 4 * PCT, enabled: true, tilt: -3, do: () => walk(-1) });
+    buttons.push({ id: "back", x: VIEW_W - 3 * PCT - side, y, w: side, h: side, label: "›", size: 4 * PCT, enabled: true, tilt: 2, do: () => walk(+1) });
   }
-  const [ux, uy] = [(mouseX - viewLeft) / k, (mouseY - viewTop) / k];
+  const [ux, uy] = [(mouseX - viewLeft) / zoom, (mouseY - viewTop) / zoom];
   let hovering = false;
   push();
   toView();
@@ -1395,9 +1345,9 @@ function drawButtons(now) {
     rotate(radians(hover && b.id === "action" ? 1 : b.enabled ? b.tilt : 0));
     scale(down ? 0.94 : hover ? 1.04 : 1);
     stroke(INK);
-    strokeWeight(0.35 * cqw);
+    strokeWeight(0.35 * PCT);
     fill(PAPER);
-    rect(-b.w / 2, -b.h / 2, b.w, b.h, 2.2 * cqw, 0.8 * cqw, 2 * cqw, 0.9 * cqw);
+    rect(-b.w / 2, -b.h / 2, b.w, b.h, 2.2 * PCT, 0.8 * PCT, 2 * PCT, 0.9 * PCT);
     noStroke();
     fill(b.enabled ? BLUE : GREY_BLUE);
     textSize(b.size);
@@ -1413,7 +1363,7 @@ const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y +
 
 function pressAt(px, py) {
   if (!ready || portrait()) return;
-  const [x, y] = [(px - viewLeft) / k, (py - viewTop) / k];
+  const [x, y] = [(px - viewLeft) / zoom, (py - viewTop) / zoom];
   const b = buttons.find(b => b.enabled && inside(b, x, y));
   if (!b) return;
   pressed = b.id;
@@ -1453,7 +1403,7 @@ function mousePressed() {
   pressAt(mouseX, mouseY);
 }
 
-// --- The other people, live ----------------------------------------------------
+// --- The other people, live ------------------------------------------------------
 // live.js (playhtml) shares where each person is. Here: every frame, your own
 // place goes out if it changed, and everyone on the same ride is put on your
 // bus as a rider (brown or orange; only you are blue). When someone presses

@@ -1,11 +1,13 @@
-// The dreamcore filter from ../dreamcore/, applied to each drawing on its own
-// while the game loads, the way the GIFs in ../bus/ were made: same steps,
-// same order, Sarah's settings. The sky, the frosted glass and the text are
-// left alone. Each drawing gets 3 frames with different grain, shown 220 ms
-// each, like the tool's jittery 10-frame GIFs.
+// The dreamcore look: the filter from ../dreamcore/ with Sarah's settings,
+// and the jumpy, flipbook way everything moves.
 //
+// The filter is applied to each drawing on its own while the game loads
+// (the sky, the frosted glass and the story text are left alone). Each
+// drawing becomes 3 frames with different grain, shown DELAY ms each.
 // ?filter=off (or any other ?filter=, see dreamcore-filter.js) leaves the
 // drawings as they are.
+//
+// Used by sketch.js and by the language screen in index.html.
 
 const DreamAssets = (() => {
   const S = { glow: 17, glowSize: 36, fade: 12, contrast: 31, brightness: 1, saturation: 19, tint: 42,
@@ -113,31 +115,43 @@ const DreamAssets = (() => {
     return out;
   }
 
+  // A canvas (a name, the route, the pass's print) filtered the same way.
+  // Gives { frames, w, h }; with the filter off, frames holds the canvas itself.
+  function filterCanvas(c, scale = 1, soft = false) {
+    const pic = { frames: [c], w: c.width, h: c.height };
+    if (!on) return pic;
+    const data = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);
+    pic.frames = apply(data, scale, soft).map(d => {
+      const f = document.createElement("canvas");
+      f.width = c.width; f.height = c.height;
+      f.getContext("2d").putImageData(d, 0, 0);
+      return f;
+    });
+    return pic;
+  }
+
   // A picture file filtered the same way, for drawings that aren't loaded with
-  // the others (the bird, the driver). Gives { frames, w, h } once it's ready;
-  // until then, or with the filter off, frames holds the plain picture.
+  // the others (the bird, the driver, the pass). Gives { frames, w, h } at
+  // once; frames stays empty until the picture is loaded and filtered.
   function picture(src, scale) {
-    const p = { frames: [], w: 0, h: 0 };
+    const pic = { frames: [], w: 0, h: 0 };
     const img = new Image();
     img.onload = () => ready.then(() => {
-      p.w = img.naturalWidth; p.h = img.naturalHeight;
-      if (!on) { p.frames = [img]; return; }
       const c = document.createElement("canvas");
-      c.width = p.w; c.height = p.h;
-      const ctx = c.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0);
-      p.frames = apply(ctx.getImageData(0, 0, p.w, p.h), scale).map(d => {
-        const f = document.createElement("canvas");
-        f.width = p.w; f.height = p.h;
-        f.getContext("2d").putImageData(d, 0, 0);
-        return f;
-      });
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext("2d").drawImage(img, 0, 0);
+      Object.assign(pic, filterCanvas(c, scale));
     });
     img.src = src;
-    return p;
+    return pic;
   }
-  // The frame to show now.
-  const frame = (p, now) => p.frames[Math.floor(now / DELAY) % p.frames.length];
 
-  return { on, ready, apply, picture, frame, DELAY };
+  // The frame of a picture to show at `now`.
+  const frame = (pic, now) => pic.frames[Math.floor(now / DELAY) % pic.frames.length];
+
+  // Movement in jumps: `time` rounded down to a whole number of `ms` steps.
+  // Something moving at `speed` units per ms is at inJumps(time, step) * speed.
+  const inJumps = (time, ms) => Math.floor(time / ms) * ms;
+
+  return { on, ready, apply, filterCanvas, picture, frame, inJumps, DELAY };
 })();

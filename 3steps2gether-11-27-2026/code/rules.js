@@ -5,13 +5,26 @@
 // standing room in the aisle. The other side of the aisle is out of view,
 // so nobody there can be a neighbour.
 //
-// Every function takes the time `now` in milliseconds, and the ride keeps its
-// own random number generator, so tests can replay a ride exactly.
+// Every function takes `t`, the ride's time in milliseconds, and the ride
+// keeps its own random number generator, so tests can replay a ride exactly.
 //
 // A plain script, not a module, so the page also works when opened straight
 // from the folder. It puts everything on `BusRules`.
 
 (() => {
+  // Every text is in texts.js, in each language (ride.lang). Under node,
+  // load it first: require("./texts.js").
+  const TEXT = globalThis.BusTexts || (typeof require === "function" && (require("./texts.js"), globalThis.BusTexts));
+  const textOf = lang => TEXT[lang] || TEXT.en;
+  // A rider's name in a language ("Lemon", "Citron"…), and in the lines with an
+  // invisible mark first, so the game knows which words are names to colour.
+  const MARK = "\u200b";
+  const nameIn = (name, lang) => textOf(lang).names?.[name] ?? name[0] + name.slice(1).toLowerCase();
+  const who = (rider, lang) => MARK + nameIn(rider.name, lang);
+  const yourAction = (action, lang) => textOf(lang).yours[action];
+  // One action per rider for the whole ride, in this order (the mixes' keys use it).
+  const ORDER = Object.keys(TEXT.en.actions);
+
   const ROWS = 14;
   const SEATS = ROWS * 2;            // 28 seats, and room for 28 riders
   const LANE = { window: 0, aisle: 1, standing: 2 };
@@ -26,7 +39,7 @@
   // The four circles on the route map: where you get on, then three stops to
   // where you get off. Legs are the times between them. These are the
   // defaults; a ride can be given its own (createRide's stops and legs).
-  const STOPS = ["Plum Lane", "the Market", "Old Bridge", "the End of the Line"];   // texts.js has them in every language
+  const STOPS = TEXT.en.stops;      // "Plum Lane"…, in every language in texts.js
   const LEGS = [45000, 110000, 105000];
   const FIRST_STOP_AT = 4000;
 
@@ -37,21 +50,6 @@
   const LEAVE_BEFORE = 12000;        // stand up this long before your stop
   const CHANGE_SEAT = 0.2;           // chance, each time a fake rider acts, of changing seats
   const DOOR = 0;
-
-  // Every text is in texts.js, in each language (ride.lang). Under node,
-  // load it first: require("./texts.js").
-  const TEXT = globalThis.BusTexts || (typeof require === "function" && (require("./texts.js"), globalThis.BusTexts));
-  const textOf = lang => TEXT[lang] || TEXT.en;
-  // A rider's name in a language ("Lemon", "Citron"…), and in the lines with an
-  // invisible mark first, so the game knows which words are names to colour.
-  const MARK = "\u200b";
-  const nameIn = (name, lang) => textOf(lang).names?.[name] ?? name[0] + name.slice(1).toLowerCase();
-  const who = (rider, lang) => MARK + nameIn(rider.name, lang);
-  const yourAction = (action, lang) => textOf(lang).yours[action];
-  // In English, for the tests and older code.
-  const ACTIONS = TEXT.en.actions, YOUR_ACTIONS = TEXT.en.yours, MIXES = TEXT.en.mixes;
-  // One action per rider for the whole ride, in this order (the mixes' keys use it).
-  const ORDER = Object.keys(ACTIONS);
 
   const NAMES = [
     "COOKIE", "TIGER", "FIG", "MOTH", "PLUM", "BISCUIT", "OTTER", "PEBBLE", "MANGO", "WREN",
@@ -107,7 +105,7 @@
     r.nextStepAt = t + STEP;
   }
 
-  function step(ride, r, t) {
+  function walkOneRow(ride, r, t) {
     if (r.row !== r.target.row) r.row += Math.sign(r.target.row - r.row);
     if (r.row !== r.target.row) { r.nextStepAt = t + STEP; return; }
     r.nextStepAt = Infinity;
@@ -139,13 +137,13 @@
   const list = (names, T) =>
     names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} ${T.and} ${names.at(-1)}`;
 
-  // A new ride. Options: rng (defaults to Math.random), now, aboard (how many
+  // A new ride. Options: rng (defaults to Math.random), t (when it starts), aboard (how many
   // fake riders are already on the bus), ahead (fake riders in line before you),
   // fakes (false: no fake riders at all, only the real people added from outside).
-  function createRide({ rng = Math.random, now = 0, aboard, ahead, fakes = true, stops = STOPS, legs = LEGS, lang = "en" } = {}) {
+  function createRide({ rng = Math.random, t = 0, aboard, ahead, fakes = true, stops = STOPS, legs = LEGS, lang = "en" } = {}) {
     const ride = {
       rng, fakes, stops, legs, lang, riders: [], usedNames: new Set(), queue: [], story: [],
-      nextStop: 0, nextStopAt: now + FIRST_STOP_AT, lastMixAt: -Infinity, over: false, you: 0, readyFor: -1, mixed: new Set(),
+      nextStop: 0, nextStopAt: t + FIRST_STOP_AT, lastMixAt: -Infinity, over: false, you: 0, readyFor: -1, mixed: new Set(),
     };
     ride.you = newRider(ride, false).id;
 
@@ -156,7 +154,7 @@
       r.where = "bus";
       sitSomewhere(ride, r);
       r.leavesAt = 1 + Math.floor(rng() * (ride.stops.length - 1));
-      r.nextActAt = now + between(ride, 5000, ACT_MAX);   // spread out the first ones
+      r.nextActAt = t + between(ride, 5000, ACT_MAX);   // spread out the first ones
     }
 
     ahead ??= Math.floor(rng() * (NEW_PER_STOP + 1));  // 0 to 2 people before you
@@ -200,31 +198,31 @@
   };
 
   // You press your action. Returns the new story lines (one or two).
-  function act(ride, now) {
+  function act(ride, t) {
     const me = you(ride);
     if (me.where !== "bus" || ride.over) return [];
     const other = neighbourOf(ride, me);
     const did = inAll(ride, l => actionLine(me, other, l));
-    const lines = [say(ride, now, did.text, { row: me.row, kind: "act", mine: true, texts: did.texts })];
+    const lines = [say(ride, t, did.text, { row: me.row, kind: "act", mine: true, texts: did.texts })];
     // A mix happens once per pair of people, and at most once every 10 s.
     const pair = other && [me.id, other.id].sort((a, b) => a - b).join("+");
-    if (other && !ride.mixed.has(pair) && now - ride.lastMixAt >= MIX_EVERY) {
-      ride.lastMixAt = now;
+    if (other && !ride.mixed.has(pair) && t - ride.lastMixAt >= MIX_EVERY) {
+      ride.lastMixAt = t;
       ride.mixed.add(pair);
       const mix = inAll(ride, l => mixLine(me, other, l));
-      lines.push(say(ride, now, mix.text, { row: me.row, kind: "mix", mine: true, texts: mix.texts }));
+      lines.push(say(ride, t, mix.text, { row: me.row, kind: "mix", mine: true, texts: mix.texts }));
     }
     return lines;
   }
 
   // You walk one row towards the front (-1) or the back (+1). Sitting down
   // happens by itself, in tick(), after SIT_AFTER ms standing still.
-  function move(ride, dir, now) {
+  function move(ride, dir, t) {
     const me = you(ride);
     if (me.where !== "bus" || ride.over) return;
     me.lane = LANE.standing;                     // moving always stands you up
     me.row = Math.max(0, Math.min(ROWS - 1, me.row + dir));
-    me.stillSince = now;
+    me.stillSince = t;
   }
 
   // The free seat in your row, window seat first.
@@ -302,53 +300,59 @@
     if (near.length) walkTo(ride, r, pick(ride, near), t);
   }
 
-  // Moves the ride forward to `now`: stops, fake riders' actions, and you
+  // Moves the ride forward to `t`: stops, fake riders' actions, and you
   // sitting down. Events happen in time order. Returns the new story lines.
-  function tick(ride, now) {
+  function tick(ride, t) {
     const start = ride.story.length;
     for (;;) {
-      let t = ride.nextStopAt, next = () => arrive(ride, t);
+      let at = ride.nextStopAt, next = () => arrive(ride, at);
 
-      if (ride.readyFor !== ride.nextStop && ride.nextStopAt - LEAVE_BEFORE < t) {
-        t = ride.nextStopAt - LEAVE_BEFORE;
-        next = () => getReady(ride, t);
+      if (ride.readyFor !== ride.nextStop && ride.nextStopAt - LEAVE_BEFORE < at) {
+        at = ride.nextStopAt - LEAVE_BEFORE;
+        next = () => getReady(ride, at);
       }
 
       const me = you(ride);
       if (me.where === "bus" && me.lane === LANE.standing && seatHere(ride) !== null) {
         const sitAt = me.stillSince + SIT_AFTER;
-        if (sitAt < t) { t = sitAt; next = () => { me.lane = seatHere(ride); }; }
+        if (sitAt < at) { at = sitAt; next = () => { me.lane = seatHere(ride); }; }
       }
       for (const r of onBus(ride)) {
-        if (r.fake && r.nextActAt < t) {
-          t = r.nextActAt;
+        if (r.fake && r.nextActAt < at) {
+          at = r.nextActAt;
           next = () => {
-            say(ride, t, actionLine(r, neighbourOf(ride, r), ride.lang), { row: r.row, kind: "act" });
-            r.nextActAt = t + between(ride, ACT_MIN, ACT_MAX);
-            if (r.leavesAt > ride.nextStop || ride.readyFor !== ride.nextStop) maybeChangeSeat(ride, r, t);
+            say(ride, at, actionLine(r, neighbourOf(ride, r), ride.lang), { row: r.row, kind: "act" });
+            r.nextActAt = at + between(ride, ACT_MIN, ACT_MAX);
+            if (r.leavesAt > ride.nextStop || ride.readyFor !== ride.nextStop) maybeChangeSeat(ride, r, at);
           };
         }
-        if (r.target && r.nextStepAt < t) {
-          t = r.nextStepAt;
-          next = () => step(ride, r, t);
+        if (r.target && r.nextStepAt < at) {
+          at = r.nextStepAt;
+          next = () => walkOneRow(ride, r, at);
         }
       }
-      if (t > now) break;
+      if (at > t) break;
       next();
     }
     return ride.story.slice(start);
   }
 
   // Where the bus is on the route: stop index plus how far along the next leg (0 to 1).
-  function progress(ride, now) {
+  function progress(ride, t) {
     if (ride.over) return ride.stops.length - 1;
     const k = ride.nextStop;
     if (k === 0) return 0;
     const leg = ride.legs[k - 1];
-    return k - 1 + Math.min(1, Math.max(0, 1 - (ride.nextStopAt - now) / leg));
+    return k - 1 + Math.min(1, Math.max(0, 1 - (ride.nextStopAt - t) / leg));
   }
 
   globalThis.BusRules = {
-    ROWS, SEATS, LANE, STEP, LEAVE_BEFORE, DOOR, MAX_BOARD, NEW_PER_STOP, SIT_AFTER, MIX_EVERY, ACT_MIN, ACT_MAX, STOPS, LEGS, FIRST_STOP_AT, newRider, ACTIONS, YOUR_ACTIONS, MIXES, TEXT, yourAction, MARK, nameIn, who, NAMES, COLOURS, YOUR_COLOUR, onBus, you, seatTaken, createRide, neighbourOf, actionLine, mixLine, act, move, seatHere, tick, progress,
+    // settings
+    ROWS, SEATS, LANE, STEP, LEAVE_BEFORE, DOOR, MAX_BOARD, NEW_PER_STOP, SIT_AFTER, MIX_EVERY,
+    ACT_MIN, ACT_MAX, STOPS, LEGS, FIRST_STOP_AT, NAMES, COLOURS, YOUR_COLOUR,
+    // words
+    TEXT, MARK, nameIn, who, yourAction, actionLine, mixLine,
+    // the ride
+    createRide, newRider, onBus, you, seatTaken, seatHere, neighbourOf, act, move, tick, progress,
   };
 })();
