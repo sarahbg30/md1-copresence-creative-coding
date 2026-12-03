@@ -43,7 +43,7 @@ const lang = () => window.LANG || "en";
 const texts = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts.js
 
 // --- Colours (index.html has the same ones as CSS variables) ---------------------
-const SKY_BLUE = "#090088";       // behind everything
+const SKY_BLUE = "#090088";       // behind everything (?sky lets you try others: window.skyColour)
 const CLOUD_BLUE = "#7896ff";     // the clouds are tinted halfway to this blue (CLOUD_TINT)
 const CLOUD_TINT = 0.5;
 const INK = "#676b6e";            // outlines: the route, the buttons
@@ -771,7 +771,7 @@ function shadowPicture() {
 
 function draw() {
   const now = millis();
-  background(SKY_BLUE);
+  background(window.skyColour || SKY_BLUE);
   if (!ready) { drawLoading(); return; }
   if (portrait()) { drawTurn(); return; }
 
@@ -819,8 +819,8 @@ function draw() {
 // --- The bus stop ----------------------------------------------------------------
 // While you wait in the line, the view is the stop: the shelter on its
 // sidewalk, the first three people of the line on the bench (you always among
-// them) with their names, and on the shelter's blue panel the stop, the time
-// until the bus. In the last seconds the bus drives
+// them) with their names, and on the shelter's blue board "Welcome to the bus
+// stop". In the last seconds the bus drives
 // in from the right; if it leaves without you (full), it drives off to the left.
 // The stop drawings share the bus canvas (2544 x 590). They are seen from
 // further away than the bus: STOP_SCALE of the size, the shelter's middle
@@ -835,7 +835,9 @@ const STOP_SCALE = 0.9, STOP_CX = 1342;   // 1342: the middle of the shelter (81
 // (543). And how much bigger than on the bus (the bench people are bigger too).
 const STAND = [{ x: 960, feet: 556 }], STAND_SCALE = 1.21;
 const BENCH = [1443, 1550, 1664];            // left edge of each seat on the bench
-const PANEL = { x: 1245, y: 300, w: 190 };   // middle and width of the blue panel
+// The shelter's blue board (1141 to 1347, 228 to 373): its middle, and the
+// width and height the words fit in.
+const BOARD = { x: 1244, y: 300, w: 180, h: 125 };
 function toStop(g = window) {
   toView(g);
   g.translate(VIEW_W / 2, VIEW_H);
@@ -881,6 +883,8 @@ function drawStop(now, t) {
   }
   paint(ctx, sprites.StopGround, now);
   paint(ctx, sprites.StopShelter, now);
+  const board = boardPicture();
+  if (board) ctx.drawImage(DreamAssets.frame(board, now), BOARD.x - BOARD.w / 2, BOARD.y - BOARD.h / 2, BOARD.w, BOARD.h);
   // Everyone at the stop, left to right, with where their head is, so the ones
   // next to you can show their names.
   const people = [];
@@ -910,6 +914,38 @@ function drawStop(now, t) {
   drawBirds(ctx, now, "front");
   pop();
   drawCard(ctx, now);
+}
+
+// "Welcome to the bus stop" (texts.js board), written on the blue board in
+// paper colour, as big as fits, wrapped over a few lines. Drawn through the
+// filter once per language, BOARD_RES pixels per stop unit.
+const BOARD_RES = 3;
+let boardText = null;
+function boardPicture() {
+  if (boardText?.lang === lang()) return boardText;
+  if (!document.fonts.check(`bold 30px "${FONT}"`)) return null;
+  const c = document.createElement("canvas");
+  c.width = BOARD.w * BOARD_RES; c.height = BOARD.h * BOARD_RES;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.scale(BOARD_RES, BOARD_RES);
+  g.fillStyle = PAPER;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const words = texts().board.split(" ");
+  const linesAt = px => {
+    g.font = `bold ${px}px "${FONT}"`;
+    const lines = [];
+    for (const word of words) {
+      const next = lines.length ? lines[lines.length - 1] + " " + word : word;
+      if (lines.length && g.measureText(next).width <= BOARD.w) lines[lines.length - 1] = next;
+      else lines.push(word);
+    }
+    return lines;
+  };
+  let px = 40, lines = linesAt(px);
+  while (px > 14 && (lines.length * px * 1.1 > BOARD.h || lines.some(l => g.measureText(l).width > BOARD.w))) lines = linesAt(--px);
+  lines.forEach((l, i) => g.fillText(l, BOARD.w / 2, BOARD.h / 2 + (i - (lines.length - 1) / 2) * px * 1.1));
+  return boardText = { lang: lang(), ...DreamAssets.filterCanvas(c, BOARD_RES, true) };
 }
 
 // --- The bus card ----------------------------------------------------------------

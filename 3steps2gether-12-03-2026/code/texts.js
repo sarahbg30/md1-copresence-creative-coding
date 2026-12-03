@@ -6,6 +6,7 @@
 // yours: the same said to you, on your checklist and your pass.
 // doIt: the action button.
 // passLine: what the game is, written on your bus pass; backLine: what's written on its back.
+// board: what's written on the bus stop's blue board.
 // kinds: what each thing is on the checklist ("Something fun"…), in the checklist's order.
 // mixes: one line for every pair of actions, {A} and {B} as in rules.js.
 // stops: the four stops on the route; every one is just "the bus stop".
@@ -24,7 +25,7 @@
     name: "English",
     actions: zip(ORDER, ["burps", "does the 67 with {who}", "blows bubbles at a bird"]),
     yours: zip(ORDER, ["burp", "do the 67", "blow bubbles"]),
-    doIt: "do something", passLine: "You are going to spend time with strangers for three bus stops.", backLine: "Write your own journey",
+    doIt: "do something", passLine: "You are going to spend time with strangers for three bus stops.", backLine: "Write your own journey", board: "Welcome to the bus stop",
     kinds: { sixseven: "Something fun", burp: "Something gross", bubbles: "Something sweet" },
     nobody: "nobody",
     mixes: zip(MIXES, [
@@ -53,7 +54,7 @@
     name: "Français",
     actions: zip(ORDER, ["rote", "fait le 67 avec {who}", "fait des bulles pour un oiseau"]),
     yours: zip(ORDER, ["roter", "faire le 67", "faire des bulles"]),
-    doIt: "faire quelque chose", passLine: "Tu vas passer du temps avec des inconnus pendant trois arrêts de bus.", backLine: "Écris ton propre voyage",
+    doIt: "faire quelque chose", passLine: "Tu vas passer du temps avec des inconnus pendant trois arrêts de bus.", backLine: "Écris ton propre voyage", board: "Bienvenue à l'arrêt de bus",
     kinds: { sixseven: "Un truc drôle", burp: "Un truc dégoûtant", bubbles: "Un truc mignon" },
     nobody: "personne",
     mixes: zip(MIXES, [
@@ -82,7 +83,7 @@
     name: "Español",
     actions: zip(ORDER, ["eructa", "hace el 67 con {who}", "hace pompas para un pájaro"]),
     yours: zip(ORDER, ["eructar", "hacer el 67", "hacer pompas"]),
-    doIt: "hacer algo", passLine: "Vas a pasar un rato con desconocidos durante tres paradas de autobús.", backLine: "Escribe tu propio viaje",
+    doIt: "hacer algo", passLine: "Vas a pasar un rato con desconocidos durante tres paradas de autobús.", backLine: "Escribe tu propio viaje", board: "Bienvenido a la parada de autobús",
     kinds: { sixseven: "Algo divertido", burp: "Algo asqueroso", bubbles: "Algo tierno" },
     nobody: "nadie",
     mixes: zip(MIXES, [
@@ -111,7 +112,7 @@
     name: "Deutsch",
     actions: zip(ORDER, ["rülpst", "macht die 67 mit {who}", "pustet Seifenblasen für einen Vogel"]),
     yours: zip(ORDER, ["rülpsen", "die 67 machen", "Seifenblasen pusten"]),
-    doIt: "etwas tun", passLine: "Du verbringst drei Haltestellen lang Zeit mit Fremden.", backLine: "Schreib deine eigene Reise",
+    doIt: "etwas tun", passLine: "Du verbringst drei Haltestellen lang Zeit mit Fremden.", backLine: "Schreib deine eigene Reise", board: "Willkommen an der Bushaltestelle",
     kinds: { sixseven: "Etwas Lustiges", burp: "Etwas Ekliges", bubbles: "Etwas Süßes" },
     nobody: "niemandem",
     mixes: zip(MIXES, [
@@ -140,7 +141,7 @@
     name: "Čeština",
     actions: zip(ORDER, ["si říhne", "dělá 67 s {who}", "fouká bubliny na ptáka"]),
     yours: zip(ORDER, ["říhnout si", "udělat 67", "foukat bubliny"]),
-    doIt: "udělat něco", passLine: "Strávíš chvíli s cizími lidmi, tři zastávky autobusem.", backLine: "Napiš si vlastní cestu",
+    doIt: "udělat něco", passLine: "Strávíš chvíli s cizími lidmi, tři zastávky autobusem.", backLine: "Napiš si vlastní cestu", board: "Vítejte na zastávce",
     kinds: { sixseven: "Něco vtipného", burp: "Něco nechutného", bubbles: "Něco roztomilého" },
     nobody: "nikoho",
     mixes: zip(MIXES, [
@@ -169,7 +170,7 @@
     name: "हिन्दी",
     actions: zip(ORDER, ["डकार ले रहे हैं", "{who} के साथ 67 कर रहे हैं", "चिड़िया के लिए बुलबुले उड़ा रहे हैं"]),
     yours: zip(ORDER, ["डकार लो", "67 करो", "बुलबुले उड़ाओ"]),
-    doIt: "कुछ करो", passLine: "तुम तीन बस स्टॉप तक अजनबियों के साथ समय बिताओगे।", backLine: "अपनी यात्रा ख़ुद लिखो",
+    doIt: "कुछ करो", passLine: "तुम तीन बस स्टॉप तक अजनबियों के साथ समय बिताओगे।", backLine: "अपनी यात्रा ख़ुद लिखो", board: "बस स्टॉप पर आपका स्वागत है",
     kinds: { sixseven: "कुछ मज़ेदार", burp: "कुछ घिनौना", bubbles: "कुछ प्यारा" },
     nobody: "किसी",
     mixes: zip(MIXES, [
@@ -198,7 +199,7 @@
     name: "Lebnēni",
     actions: zip(ORDER, ["tjasha2", "3am ya3mel el 67 ma3 {who}", "3am ynaffekh fa2a3at la 3asfoura"]),
     yours: zip(ORDER, ["tjasha2", "3mol el 67", "naffekh fa2a3at"]),
-    doIt: "3mol shi", passLine: "Rah tem2e shway wa2t ma3 ghoraba, tlet maw2fet bus.", backLine: "Ekteb re7letak enta",
+    doIt: "3mol shi", passLine: "Rah tem2e shway wa2t ma3 ghoraba, tlet maw2fet bus.", backLine: "Ekteb re7letak enta", board: "Ahla w sahla bi maw2af el bus",
     kinds: { sixseven: "Shi mahdoum", burp: "Shi mi2ref", bubbles: "Shi 7elo" },
     nobody: "wala 7ada",
     mixes: zip(MIXES, [
