@@ -8,7 +8,8 @@ You wait at the bus stop with your bus pass. When the bus comes, you get on with
 
 | Version | Play |
 |---|---|
-| **12-03-2026** (latest) | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
+| **12-11-2026** (latest, puppet test) | **[sarahbg30.github.io/…/3steps2gether-12-11-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-11-2026/code/)** |
+| **12-03-2026** | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
 | **11-27-2026** (first) | **[sarahbg30.github.io/…/3steps2gether-11-27-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-11-27-2026/code/)** |
 
 Each version has its own bus: people on one don't meet people on the other.
@@ -18,6 +19,17 @@ Each version has its own bus: people on one don't meet people on the other.
 Made for the course *Creative Coding & Future Web* (Master Media Design, HEAD–Genève, MD1 2026–27). The brief was ambient co-presence on the web: being on the same site at the same time and noticing each other, without the usual chats, clicks and likes.
 
 A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3stops 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your small actions can meet theirs.
+
+## How to play (12-11)
+
+This version tries the characters as puppets made in Blender, played only with the mouse. It is in English, with no names, no actions and no checklist yet.
+
+1. **At the bus stop**, the board says "Waiting for the bus". Your character's head follows the mouse, like the hand of a clock: 12 directions around the face, and it turns further when the mouse is far away (up at the birds). The others look around on their own.
+2. **Click the sidewalk** to walk there. **Hover a free seat** on the bench to see a light ellipse on it, and **click it** to sit down. Click anywhere else to get up again.
+3. **In the bus**, everyone sits in profile, facing the front of the bus, and your head still follows the mouse. The windows are clear.
+4. The little pass in the top left corner still opens your bus pass.
+
+The blue and orange characters are puppets: their bodies are the drawings inflated into 3D in Blender, with a skeleton to turn the head and walk, then rendered as pictures (`resized-assets/puppet/`). The brown character keeps its drawing for now.
 
 ## How to play (12-03)
 
@@ -47,7 +59,8 @@ The shared clock only runs at normal speed: with `?speed=40` you ride alone.
 ## Folders
 
 ```
-3steps2gether-12-03-2026/   the latest version (the checklist, the 3D pass)
+3steps2gether-12-11-2026/   the puppet test (Blender characters, walking at the stop, looking around)
+3steps2gether-12-03-2026/   the checklist, the 3D pass
 3steps2gether-11-27-2026/   the first version (one action per rider)
   code/              the website
     index.html       the page: the language screen, the loading bird, the 3D pass
