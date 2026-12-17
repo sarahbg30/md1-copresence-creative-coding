@@ -17,7 +17,7 @@ const ID_KEY = "playhtml_player_identity";
 const mine = sessionStorage.getItem(ID_KEY);
 if (mine) localStorage.setItem(ID_KEY, mine); else localStorage.removeItem(ID_KEY);
 const ACT = "bus-act";
-playhtml.init({ room: "3stops2gether-12-11" });   // its own bus: the puppet test, away from the 12-03 riders
+playhtml.init({ room: "3stops2gether-12-17" });   // its own bus, away from the 12-11 riders
 sessionStorage.setItem(ID_KEY, localStorage.getItem(ID_KEY) || "");
 await playhtml.ready;
 playhtml.registerPlayEventListener(ACT, { onEvent: payload => window.onLiveAct?.(payload) });   // only sticks once ready
