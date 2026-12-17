@@ -2769,7 +2769,8 @@ function keyPressed() {
   if (!ready || !window.LANG) return;
   const k = key.toLowerCase();
   if (k === "s" && ON_MY_COMPUTER) { skipWait(); return false; }
-  if (key === " ") { devBox.style.display = devOpen() ? "none" : "flex"; return false; }
+  // With ?stop (the link for testers) there is no dev panel: space does nothing.
+  if (key === " ") { if (!query.has("stop")) devBox.style.display = devOpen() ? "none" : "flex"; return false; }
   if (devOpen() && (k === "1" || k === "2" || k === "3")) { devJump({ 1: "stop", 2: "bus", 3: "end" }[k]); return false; }
   if (devOpen() && k === "4") { addBot(); return false; }
   if (devOpen() && k === "5") { toggleStopOnly(); return false; }
