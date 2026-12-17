@@ -49,7 +49,7 @@ const INK = "#676b6e";            // outlines: the route, the buttons
 const PAPER = "#f6ecf0";          // inside the buttons, and the stops not reached yet
 const BLUE = "#4f6ff0";           // button words, stops passed, the bus on the route
 const GREY_BLUE = "#8e9bb8";      // a button you can't press yet
-const TEXT_INK = "#1C2B1C";       // the story on the windows: almost black, a little green
+const TEXT_INK = "#1C2B1C";       // the story on the ribbon: almost black, a little green
 const NAME_FILL = "#ff86d6";      // other people's names, pink…
 const MY_NAME_FILL = "#4f8dff";   // …your own, blue…
 const NAME_OUTLINE = "#000000";   // …in a black outline
@@ -67,10 +67,9 @@ const SEAT_X = {
 // shifting it by (seat - DRAWN_ON) puts it on another seat.
 const DRAWN_ON = {
   blue: { [R.LANE.window]: 1438, [R.LANE.aisle]: 994, stand: 553 },
-  brown: { [R.LANE.window]: 804, [R.LANE.aisle]: 1124, stand: 466 },
   orange: { [R.LANE.window]: 685, [R.LANE.aisle]: 1322, stand: 383 },
 };
-const FILE = { blue: "Blue", brown: "Brown", orange: "Orange" };
+const FILE = { blue: "Blue", orange: "Orange" };
 // The front seats sit lower towards the back: in the last two windows the
 // front-row riders drop to sit on their seat.
 const FRONT_SEAT_BOTTOM = [354, 353, 347, 346, 355, 352, 356, 367, 364, 357, 363, 366, 373, 375];
@@ -143,10 +142,8 @@ function joinLoop() {
 // Only real people ride: no fake riders. The others are added from live.js.
 // A new ride each time you play again (newRide), without reloading the page.
 let ride, me, boardedAt = -1;           // boardedAt: millis() when you got on
-let passSeen = false;   // you've opened your pass this ride: at the stop you know your own name
 function newRide() {
   boardedAt = -1;
-  passSeen = false;
   ride = R.createRide({ fakes: false });
   me = R.you(ride);
   // Riding alone (not LIVE), the bus comes after 20 s. On the live bus
@@ -172,15 +169,15 @@ const TO_LOAD = [
   ["window", RIDE + "Window.png"], ["interior", RIDE + "InteriorBus.png"], ["seats", RIDE + "FrontSeats.png"],
   ["coque", RIDE + "BusCoque.png"], ["road", OTHER + "road.png"], ["landscape", OTHER + "landscape.png"],
   ["cloud1", OTHER + "cloud1.png"], ["cloud2", OTHER + "cloud2.png"], ["cloud3", OTHER + "cloud3.png"], ["cloud4", OTHER + "cloud4.png"],
-  ...["Blue", "Brown", "Orange"].flatMap(c => [[c + "Sitting", RIDE + c + "Sitting.png"], [c + "SittingFront", RIDE + c + "SittingFront.png"], [c + "Standing", RIDE + c + "Standing.png"]]),
+  ...["Blue", "Orange"].flatMap(c => [[c + "Sitting", RIDE + c + "Sitting.png"], [c + "SittingFront", RIDE + c + "SittingFront.png"], [c + "Standing", RIDE + c + "Standing.png"]]),
   // The bus stop: shelter, sidewalk, and someone of each colour on the bench.
   ["StopShelter", STOP + "StopShelter.png"], ["StopGround", STOP + "StopGround.png"],
-  ...["Blue", "Brown", "Orange"].map(c => [c + "Stop", STOP + c + "Stop.png"]),
+  ...["Blue", "Orange"].map(c => [c + "Stop", STOP + c + "Stop.png"]),
   // The Blender puppets (test): blue and orange, standing and sitting, the
   // head turned 25 ways (PUPPET_DIRS).
   // "Side": sitting in profile on the bus seats, facing the front of the bus.
   ...["Blue", "Orange"].flatMap(c => ["Stand", "Sit", "Side"].flatMap(p =>
-    PUPPET_DIRS.map(d => ["P" + c + p + d, PUPPET + c + p + "_" + d + ".png?v=9"]))),
+    PUPPET_DIRS.map(d => ["P" + c + p + d, PUPPET + c + p + "_" + d + ".png?v=10"]))),
   // and walking to the right, 8 steps (drawn flipped to walk left).
   ...["Blue", "Orange"].flatMap(c => [0, 1, 2, 3, 4, 5, 6, 7].map(i => ["P" + c + "Walk" + i, PUPPET + c + "Walk_" + i + ".png?v=1"])),
   // what the body does on its own (BODY_MOVES), and sitting down
@@ -296,8 +293,6 @@ class Tween {
   }
 }
 const viewX = new Tween(600, easeInOut);   // left edge of the view on the bus canvas
-const holeL = new Tween(600, easeInOut);   // the clear window's left and right edges
-const holeR = new Tween(600, easeInOut);
 const meX = new Tween(600, linear);       // even steps, so the feet don't slide
 // Walking down the bus: while a Tween moves, which step of the walk (Walk0-7,
 // one every BUS_STEP ms) and which way. null when standing still.
@@ -322,7 +317,6 @@ function layout() {
 const screenLeft = () => -viewLeft / zoom;               // the screen edges, in view units
 const screenRight = () => (width - viewLeft) / zoom;
 const touchScreen = () => matchMedia("(pointer: coarse)").matches;
-const smallScreen = () => matchMedia("(max-height: 500px), (max-width: 700px)").matches;
 const portrait = () => touchScreen() && height > width;
 
 // --- Bus motion ------------------------------------------------------------------
@@ -370,29 +364,17 @@ function centreView(now, instant) {
   shownWindow = i;
   if (i < 0) {   // at the door: the view the stop will have once you're off, so nothing jumps
     viewX.set(-(VIEW_W / 2 + (DROP.x - STOP_CX) * STOP_SCALE), now, instant);
-    holeL.set(WINDOWS[0], now, instant);
-    holeR.set(WINDOWS[1], now, instant);
-    fresh = null;
     return;
   }
   const right = (WINDOWS[i + 1] ?? WINDOWS[i] + 302) - 32;
   viewX.set((WINDOWS[i] + right) / 2 - VIEW_W / 2, now, instant);
-  holeL.set(WINDOWS[i], now, instant);
-  holeR.set(WINDOWS[i + 1] ?? W, now, instant);
-  fresh = null;
 }
 
-// --- The story, written on the windows -------------------------------------------
-// Everything (actions, the stops, what happens between people) on the window
-// to the right of yours; at the very back of the bus, on the one to its left.
+// --- The story, on the ribbon ----------------------------------------------------
+// Everything that happens (what the others do, what happens between people)
+// goes round the bus's orange ribbon (drawRibbon).
 const KEEP = 9;
 const logs = { actions: [], mixes: [] };
-let fresh = null;                          // the newest line fades in
-const pane = n => {
-  const left = WINDOWS[n];
-  const l = left + 30, r = (WINDOWS[n + 1] ?? left + 302) - 32 - 30;
-  return { x: l, y: 125, w: r - l, h: 290 - 125 };
-};
 function write(line) {
   if (line.stop) return;   // "Bus stop.": the pass already shows the stops
   if (ride.over) return;   // the end of the ride: no "… gets off here", the bus takes you back to the stop
@@ -403,35 +385,8 @@ function write(line) {
   // The window it comes out of on the ribbon, fixed now so it doesn't jump
   // when people walk: the one it's about, or yours.
   line.win = line.row != null ? windowOf(line.row) : me?.where === "bus" ? windowOf(me.row) : 1;
-  fresh = line;
 }
 
-function wrap(g, text, width) {
-  const out = [];
-  let cur = "";
-  for (const word of text.split(" ")) {
-    const tryLine = cur ? cur + " " + word : word;
-    if (cur && g.textWidth(tryLine) > width) { out.push(cur); cur = word; } else cur = tryLine;
-  }
-  if (cur) out.push(cur);
-  return out;
-}
-
-// How each kind of line looks, from loudest to quietest: the stop as a
-// heading, your own lines, what others do, then who gets on and off. All in
-// the same ink; the names keep their person's colour.
-const LINE_STYLE = {
-  heading: { size: 1.3, bold: true },    // "The bus stops at …"
-  mine:    { size: 1.05, bold: true },   // what you did
-  act:     { size: 1, bold: false },     // what the others do
-  info:    { size: 0.85, bold: false },  // who gets on and off, smaller
-};
-function styleOf(line) {
-  if (line.mine) return LINE_STYLE.mine;
-  if (line.kind === "act") return LINE_STYLE.act;
-  if (line.heading) return LINE_STYLE.heading;
-  return LINE_STYLE.info;
-}
 // The rules write each name in your language ("Lemon", "Citron"…) with an
 // invisible mark (R.MARK) first, so only real names get coloured (not "Plum"
 // in "Plum Lane").
@@ -444,55 +399,6 @@ function nameColour(word) {
   const r = ride.riders.find(startsWithName);
   if (!r) return null;
   return r === me ? MY_NAME_FILL : NAME_FILL;
-}
-
-// Lines stack from the bottom of the pane; only whole lines that fit are shown.
-function drawPane(g, box, log, now) {
-  const base = smallScreen() ? 0.0095 * W : 0.0075 * W;
-  const gap = 0.002 * W;
-  const ctx = g.drawingContext;
-  g.textFont(FONT);
-  g.textAlign(LEFT, TOP);
-  g.noStroke();
-  let bottom = box.y + box.h;
-  for (let n = log.length - 1; n >= 0; n--) {
-    const line = log[n], st = styleOf(line), size = base * st.size, lead = size * 1.12;
-    g.textSize(size);
-    g.textStyle(st.bold ? BOLD : NORMAL);
-    const rows = wrap(g, line.text, box.w);
-    const extra = st === LINE_STYLE.heading ? gap * 2 : 0;   // room above a heading
-    const top = bottom - rows.length * lead;
-    if (top < box.y && n < log.length - 1) break;
-    const fade = line === fresh ? 1 - Math.pow(1 - Math.min(1, (now - line.at) / 1200), 2) : 1;
-    const space = g.textWidth(" ");
-    rows.forEach((row, k) => {
-      let x = box.x;
-      for (const word of row.split(" ")) {
-        // Names pink in a black outline, like over people's heads.
-        const nameFill = nameColour(word), isName = nameFill !== null;
-        const c = color(isName ? nameFill : TEXT_INK);
-        c.setAlpha(255 * fade);
-        if (isName) {
-          const o = color(NAME_OUTLINE);
-          o.setAlpha(255 * fade);
-          g.stroke(o);
-          g.strokeWeight(size * 0.16);
-          g.strokeJoin(ROUND);
-        }
-        g.fill(c);
-        g.text(word, x, top + k * lead);
-        g.noStroke();
-        x += g.textWidth(word) + space;
-      }
-    });
-    bottom = top - gap - extra;
-  }
-}
-
-function drawLogs(g, now) {
-  const i = shownWindow, last = WINDOWS.length - 1;
-  const all = [...logs.actions, ...logs.mixes].sort((a, b) => a.at - b.at).slice(-KEEP);
-  drawPane(g, pane(i === last ? i - 1 : i + 1), all, now);
 }
 
 // The newest line also goes round and round the bus's orange ribbon (a try),
@@ -771,16 +677,19 @@ function scatter({ dy: [dyLo, dyHi], scale: [sLo, sHi] }) {
     };
   });
 }
-function drawCloudStrip(ctx, layout, now) {
-  for (const l of layout) {
-    if (l.hidden) continue;
+// `tile` (the sky's): each cloud is noted as a thing to look at.
+function drawCloudStrip(ctx, layout, now, tile = null) {
+  layout.forEach((l, i) => {
+    if (l.hidden) return;
     ctx.save();
     ctx.translate(l.x + l.cx, l.y + l.midY);
     ctx.scale(l.scale, l.scale);
     ctx.translate(-l.cx, -l.midY);
-    paint(ctx, sprites["cloud" + (l.c + 1)], now);
+    const s = sprites["cloud" + (l.c + 1)];
+    paint(ctx, s, now);
+    if (tile !== null) noteThing(ctx, "cloud" + tile + "/" + i, s.x, s.y, s.w, s.h);
     ctx.restore();
-  }
+  });
 }
 // Clouds above the roof, drifting right very slowly.
 function drawSky(now) {
@@ -792,7 +701,7 @@ function drawSky(now) {
     ctx.save();
     ctx.translate(VIEW_W / 2 - 2 * tile + n * tile + offset, 4 - 82 * s);
     ctx.scale(s, s);
-    drawCloudStrip(ctx, skyClouds, now);
+    drawCloudStrip(ctx, skyClouds, now, n);
     ctx.restore();
   }
   pop();
@@ -818,6 +727,7 @@ function drawFrontCloud(ctx, now) {
   ctx.scale(frontCloud.scale, frontCloud.scale);
   ctx.translate(-(s.x + s.w / 2), -(s.y + s.h / 2));
   paint(ctx, s, now);
+  noteThing(ctx, frontCloud, s.x, s.y, s.w, s.h);
   ctx.restore();
 }
 
@@ -928,13 +838,6 @@ function moveBirds(now) {
 // Where a bird is across the view, in view units.
 const birdX = (b, now) => b.x0 - DreamAssets.inJumps(now - b.start, BIRD.step) * b.speed - viewX.at(now) * BIRD_DEPTH[b.kind];
 
-// A bird flying past your window, for the bubbles: one at window height
-// (behind the bus or in front of it), between the edges of your clear window.
-function birdNear(now) {
-  const left = holeL.at(now) - viewX.at(now), right = holeR.at(now) - viewX.at(now);
-  return birds.some(b => b.kind !== "sky" && now >= b.start && birdX(b, now) > left && birdX(b, now) < right);
-}
-
 // One kind of bird ("sky", "window" or "front"), in view units moved by (ox, oy).
 function drawBirds(ctx, now, kind, ox = 0, oy = 0) {
   if (!birdPic.frames.length) return;
@@ -948,6 +851,7 @@ function drawBirds(ctx, now, kind, ox = 0, oy = 0) {
     const jumped = DreamAssets.inJumps(now - b.start, BIRD.step);
     const x = birdX(b, now) + ox;
     const y = b.y + 6 * Math.sin((jumped + b.phase) / 400) + oy;
+    noteThing(ctx, b, x - w * sc / 2, y - h * sc / 2, w * sc, h * sc);
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(-1, 1);                                  // face left, like the bus
@@ -1045,23 +949,12 @@ function drawDriver(ctx, now) {
 }
 
 // --- p5: setup, start and every frame --------------------------------------------
-let frost, blurWorks, shadowImg, mainCanvas;
+let shadowImg;
 
 function setup() {
   pixelDensity(Math.min(2, displayDensity()));
   createCanvas(windowWidth, windowHeight);
-  mainCanvas = drawingContext.canvas;
-  frost = createGraphics(width, height);
   layout();
-  // Real blur where the browser can do it; otherwise shrink and stretch.
-  // Safari on iPhone keeps a `filter` you set but never blurs, so blur one
-  // dot for real and look at its neighbour.
-  const test = document.createElement("canvas");
-  test.width = test.height = 9;
-  const tc = test.getContext("2d", { willReadFrequently: true });
-  tc.filter = "blur(2px)";
-  tc.fillRect(4, 4, 1, 1);
-  blurWorks = tc.getImageData(2, 4, 1, 1).data[3] > 0;
   skyClouds = scatter({ dy: [-35, 25], scale: [0.7, 1.15] });
   windowClouds = scatter({ dy: [-10, 140], scale: [0.8, 1.2] });   // seen through the windows
   shadowImg = shadowPicture();
@@ -1103,7 +996,6 @@ function begin() {
 
 function windowResized() {
   resizeCanvas(windowWidth, windowHeight);
-  frost.resizeCanvas(width, height);
   layout();
 }
 
@@ -1149,6 +1041,7 @@ function draw() {
   background(window.skyColour || SKY_BLUE);
   if (!ready) { drawLoading(); return; }
   if (portrait()) { drawTurn(); return; }
+  newThings();
 
   // The game moves on (with dev option 5, the bus never comes: holdBus).
   holdBus();
@@ -1197,7 +1090,6 @@ function draw() {
   drawWeather(now);
   pop();
   drawRoute(now, t);   // the bus's way, above it: stops passed filled in
-  drawChecklist(now);
   drawCard(drawingContext, now);   // when you open your pass
   drawButtons(now);
 }
@@ -1416,7 +1308,9 @@ function stepOthers() {
 // head doesn't make the body jump), standing on the same feet.
 // Your head follows the mouse: straight at you when the mouse is close to
 // your face (PUPPET_STILL, in screen pixels), else one of the 8 directions
-// towards it. The others look around on their own, a new way every few seconds.
+// towards it. The others turn their heads where they turn theirs on their own
+// screen (look, in their live state); bots and older pages look around on
+// their own, a new way every few seconds.
 const PUPPET_STILL = 45, PUPPET_FAR = 230, PUPPET_HEAD = { Stand: 100, Sit: 125, Side: 77 };   // the face, in pixels down the puppet picture
 const PUPPET_LOOKS = ["c", "c", "c", ...HOURS.map(String), "f0", "f2", "f10"];
 function puppetOf(r, pose) {
@@ -1428,6 +1322,7 @@ function puppetOf(r, pose) {
 // clock an hour at a time, through the middle to go the other way.
 const LOOK_STEP = 55, shownLooks = new Map();
 const parseLook = l => l === "c" ? { ring: 0, hour: 0 } : l[0] === "f" ? { ring: 2, hour: +l.slice(1) } : { ring: 1, hour: +l };
+const LOOK_NAME = /^(c|f?([0-9]|1[01]))$/;   // a look sent by another page
 const lookName = ({ ring, hour }) => ring === 0 ? "c" : (ring === 2 ? "f" : "") + hour;
 function stepLook(from, to) {
   if (from.ring === 0) return to.ring === 0 ? from : { ring: 1, hour: to.hour };
@@ -1471,7 +1366,8 @@ function lookOf(r, now, front = false) {
   let want = front ? "c" : myLook;
   const atMe = !front && looksAtMe(r) && lookToward(r, me);
   if (atMe) want = atMe;   // their mouse is on your face: their head turns to you
-  else if (r !== me && !front) {
+  else if (r !== me && !front && r.look) want = r.look;   // a real player: where they look, from their page
+  else if (r !== me && !front) {                          // a bot, or an older page: looking around on its own
     const turn = Math.floor(now / 2600 + seedOf(r) / 97);
     want = PUPPET_LOOKS[(turn * 7 + seedOf(r)) % PUPPET_LOOKS.length];
   }
@@ -1618,6 +1514,9 @@ function followMouse(ctx, face) {
   // towards the mouse.
   const at = gaze.r && lookToward(me, gaze.r);
   if (at) { myLook = at; return; }
+  // The mouse on a thing (a bird, a cloud, the board…): you look at it.
+  const t = focusedThing(), mine = faces.get(me);
+  if (t && mine) { myLook = "f" + hourToward(t.x + t.w / 2 - mine.x, t.y + t.h / 2 - mine.y); return; }
   const d = pixelDensity(), p = ctx.getTransform().transformPoint(new DOMPoint(face.x, face.y));
   const dx = mouseX - p.x / d, dy = mouseY - p.y / d;
   const far = Math.hypot(dx, dy);
@@ -1625,6 +1524,34 @@ function followMouse(ctx, face) {
   const hour = hourToward(dx, dy);
   myLook = (far > PUPPET_FAR ? "f" : "") + hour;
 }
+
+// --- Things to look at -------------------------------------------------------------
+// Put the mouse on a thing (a bird, a cloud, the board, the shelter's roof,
+// the bench): your head turns to it, all the way (like to a face), and stays
+// on it while the mouse is on it, following it if it moves. Each thing is
+// noted where it is drawn (noteThing); the look uses last frame's, since some
+// are drawn after you. When the mouse is on several, the smallest wins (a
+// bird in front of a cloud). Once you look, the box grows THING_HOLD pixels,
+// so the look doesn't flicker at its edge.
+const THING_HOLD = 25;
+let things = [], lastThings = [], focus = null;
+function noteThing(ctx, key, x, y, w, h) {
+  const d = pixelDensity(), m = ctx.getTransform();
+  const [ax, ay] = unzoomed(...(p => [p.x / d, p.y / d])(m.transformPoint(new DOMPoint(x, y))));
+  const [bx, by] = unzoomed(...(p => [p.x / d, p.y / d])(m.transformPoint(new DOMPoint(x + w, y + h))));
+  things.push({ key, x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay) });
+}
+function newThings() { lastThings = things; things = []; }
+function focusedThing() {
+  const [mx, my] = unzoomed(mouseX, mouseY);
+  const on = (t, m) => mx >= t.x - m && mx <= t.x + t.w + m && my >= t.y - m && my <= t.y + t.h + m;
+  const held = focus && lastThings.find(t => t.key === focus && on(t, THING_HOLD));
+  const t = held || lastThings.filter(t => on(t, 0)).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
+  focus = t ? t.key : null;
+  return t;
+}
+// The shelter's pink roof and the bench's cushion, in stop units.
+const ROOF = [1047, 11, 366, 180], CUSHION = [1418, 341, 371, 127];
 
 // The end of the ride: the bus has stopped at the bus stop, so out of the
 // front of the bus you see it (its sidewalk and shelter, nobody on it). It
@@ -1681,9 +1608,9 @@ function drawStop(now, t) {
   paint(ctx, sprites.StopShelter, now);
   const board = boardPicture();
   if (board) drawWiggly(ctx, DreamAssets.frame(board, now), BOARD.x - BOARD.w / 2, BOARD.y - BOARD.h / 2, BOARD.w, BOARD.h, now);
-  // Everyone at the stop, left to right, with where their head is, so the ones
-  // next to you can show their names.
-  const people = [];
+  noteThing(ctx, "board", 1141, 228, 206, 145);
+  noteThing(ctx, "roof", ...ROOF);
+  noteThing(ctx, "cushion", ...CUSHION);
   const standing = standers(bench);
   if (!myStop.sitting && !(dropOff && !dropOff.out)) standing.push({ r: me, at: { x: myStop.x, feet: myStop.feet } });
   standing.sort((a, b) => a.at.feet - b.at.feet);
@@ -1701,7 +1628,6 @@ function drawStop(now, t) {
       noteFace(ctx, r, face, now);
       if (r === me && !w) followMouse(ctx, face);
       ctx.restore();
-      people.push({ r, x: at.x, y: at.feet - s.h * STAND_SCALE });
       return;
     }
     ctx.save();
@@ -1709,7 +1635,6 @@ function drawStop(now, t) {
     ctx.scale(STAND_SCALE, STAND_SCALE);
     ctx.drawImage(DreamAssets.frame(s, now), -s.w / 2, -s.h, s.w, s.h);
     ctx.restore();
-    people.push({ r, x: at.x, y: at.feet - s.h * STAND_SCALE });
   };
   // The back row stands beside the bench, behind it. But someone standing in
   // front of a seated person (their feet are lower) is drawn in front of them.
@@ -1742,13 +1667,8 @@ function drawStop(now, t) {
       noteFace(ctx, r, face, now);
       if (r === me) followMouse(ctx, face);
     } else paint(ctx, s, now, BENCH[j] - s.x);
-    people.push({ r, x: BENCH[j] + s.w / 2, y: s.y });
   });
   standing.filter(p => !behind(p)).forEach(stand);      // the front row, in front of everyone
-  // Strangers at the stop: no names yet, everyone is only a question mark,
-  // except you once you've read your name on your pass.
-  people.forEach(p => { p.near = true; p.label = p.r === me && passSeen ? null : "?"; });
-  drawNames(ctx, now, people, 34);
   drawDropOff(ctx, now);
   pop();
 
@@ -1847,48 +1767,6 @@ function passTextPicture() {
   g.fillText(line, mid, y);
   return passText = { key, ...DreamAssets.filterCanvas(c, 1, true) };
 }
-// The stop behind the card goes blurry while the card is out (`a`: 0 to 1).
-// Where the browser has no blur filter, it's shrunk and stretched instead.
-const CARD_BLUR = 8;   // px
-const cardBg = document.createElement("canvas");
-// Shrinks part of a canvas to `f` of its size, halving it step by step (one
-// big step only keeps every 16th pixel and flickers), so stretching it back
-// up looks like a soft blur.
-const halves = [document.createElement("canvas"), document.createElement("canvas")];
-function shrink(src, sx, sy, sw, sh, f) {
-  const tw = Math.max(1, Math.round(sw * f)), th = Math.max(1, Math.round(sh * f));
-  let i = 0;
-  do {
-    const w = Math.max(tw, Math.round(sw / 2)), h = Math.max(th, Math.round(sh / 2));
-    const c = halves[i++ % 2];
-    c.width = w; c.height = h;
-    const g = c.getContext("2d");
-    g.imageSmoothingQuality = "high";
-    g.drawImage(src, sx, sy, sw, sh, 0, 0, w, h);
-    [src, sx, sy, sw, sh] = [c, 0, 0, w, h];
-  } while (sw > tw || sh > th);
-  return src;
-}
-function blurBehindCard(ctx, a) {
-  const c = mainCanvas, pd = pixelDensity();
-  if (cardBg.width !== c.width || cardBg.height !== c.height) { cardBg.width = c.width; cardBg.height = c.height; }
-  const g = cardBg.getContext("2d");
-  g.clearRect(0, 0, c.width, c.height);
-  if (blurWorks) {
-    g.filter = `blur(${CARD_BLUR * pd}px)`;
-    g.drawImage(c, 0, 0);
-    g.filter = "none";
-  } else {
-    g.imageSmoothingEnabled = true;
-    g.imageSmoothingQuality = "high";
-    g.drawImage(shrink(c, 0, 0, c.width, c.height, 1 / (CARD_BLUR * pd)), 0, 0, c.width, c.height);
-  }
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.globalAlpha = a;
-  ctx.drawImage(cardBg, 0, 0);
-  ctx.restore();
-}
 // The pass opens with its button (top left), at the stop and on the bus,
 // and closes when you press it again. Opened at the stop, it goes away by
 // itself when you get on the bus.
@@ -1897,10 +1775,9 @@ function openPass(open) {
   passOpen = open;
   passOpenedAt = millis();
   flipped = false; flippedAt = -1e9;   // it opens on its front
-  if (open) passSeen = true;
 }
 function passButton() {
-  const h = checklistSize() * ICON_BUTTON;
+  const h = iconSize() * ICON_BUTTON;
   return { id: "pass", x: iconsLeft(), y: 1.5 * PCT, w: h * 1.35, h, icon: drawPassIcon, enabled: true, tilt: 1,
     do: () => openPass(!passOpen) };
 }
@@ -2069,31 +1946,16 @@ function drawBus(now) {
   ctx.restore();
   paint(ctx, sprites.interior, now);
   const { back, standing, front } = riders(now);
-  // Names of the people within a row of you, over their heads (drawn last).
-  const near = [...back, ...standing, ...front].map(([s, dx, dy, r]) => ({ r, x: s.x + dx + s.w / 2, y: s.y + dy,
-    near: me.where === "bus" && Math.abs(r.row - me.row) <= NEAR_ROWS }));
   back.forEach(([s, dx, dy, r]) => paintRider(ctx, s, now, dx, dy, r, "Side"));
   standing.forEach(([s, dx, dy, r, step]) => paintRider(ctx, s, now, dx, dy, r, "Stand", false, step));
   if ((me.where === "bus" || leaving) && me.lane === R.LANE.standing) {
     meX.set(standX(me.row) - DRAWN_ON[me.colour].stand - (leaving?.door ? EXIT_PAST : 0), now);
     paintRider(ctx, sprites[FILE[me.colour] + "Standing"], now, meX.at(now), 0, me, "Stand", false, stepOf(meX, now));
-    const s = sprites[FILE[me.colour] + "Standing"];
-    near.push({ r: me, x: s.x + meX.at(now) + s.w / 2, y: s.y, near: true });
   }
   paint(ctx, sprites.seats, now);
   front.forEach(([s, dx, dy, r]) => paintRider(ctx, s, now, dx, dy, r, "Side", true));
 
-  // Where the frosted band is on the screen (device pixels).
-  const m = ctx.getTransform();
-  const a = m.transformPoint(new DOMPoint(0, 85)), b = m.transformPoint(new DOMPoint(W, H - 175));
-  pop();
-
-  drawFrost(now, a, b);
-
-  push();
-  toBus(window, now);
-  // The driver isn't frosted over like the other windows: always in sight,
-  // behind a light blue tint of glass.
+  // The driver, behind a light blue tint of glass.
   drawDriver(ctx, now);
   noStroke();
   fill(...GLASS, 50);
@@ -2101,81 +1963,7 @@ function drawBus(now) {
   FRONT_GLASS.forEach(([px, py]) => vertex(px, py));
   endShape(CLOSE);
   paint(ctx, sprites.coque, now);
-  drawNames(ctx, now, near, 30);
   pop();
-}
-
-// Names above people's heads when you're close to them: they fade in as you
-// come near and out as you walk away. `people`: [{ r, x, y, near }], x the
-// middle and y the top of their head, in the current units; `size` in those units.
-const NEAR_ROWS = 0;   // 0: only the people in your own row
-const nameFade = new Map();   // rider id -> Tween of how visible (0 to 1)
-// This version (the puppet test): no names over the heads, and no actions
-// (no "do it" button, no checklist).
-const SHOW_NAMES = false, SHOW_ACTIONS = false;
-function drawNames(ctx, now, people, size) {
-  if (!SHOW_NAMES) return;
-  for (const p of people) {
-    if (!nameFade.has(p.r.id)) nameFade.set(p.r.id, new Tween(350, easeInOut, 0));
-    nameFade.get(p.r.id).set(p.near ? 1 : 0, now);
-  }
-  textFont(FONT);
-  textStyle(BOLD);
-  textSize(size);
-  textAlign(CENTER, BOTTOM);
-  noStroke();
-  // Lowest heads first; a label that would cover one already placed goes up.
-  const placed = [];
-  for (const p of [...people].sort((a, b) => b.y - a.y)) {
-    const a = nameFade.get(p.r.id).at(now);
-    if (a <= 0.01) continue;
-    const label = p.label || myName(p.r);
-    const w = textWidth(label) + size * 0.7, h = size * 1.05;
-    let y = p.y - 10;
-    while (placed.some(q => Math.abs(q.x - p.x) < (q.w + w) / 2 + 4 && Math.abs(q.y - y) < h + 4)) y -= 2;
-    placed.push({ x: p.x, y, w });
-    y -= 8 * (1 - a);   // rises a little as it fades in
-    const pic = namePicture(label, size, p.r === me ? MY_NAME_FILL : NAME_FILL);
-    const f = DreamAssets.frame(pic, now), pw = f.width / NAME_RES, ph = f.height / NAME_RES;
-    ctx.save();
-    ctx.globalAlpha = a;
-    ctx.drawImage(f, p.x - pw / 2, y + pic.pad / NAME_RES - ph, pw, ph);
-    ctx.restore();
-  }
-}
-
-// Each name drawn once as a picture, pink in a black outline, and put through the
-// dreamcore filter like the drawings: grade, glow, grain, the few colours,
-// 3 grain frames.
-// NAME_RES pixels per unit, so it stays sharp.
-const NAME_RES = 1.5;
-const namePictures = new Map();
-function namePicture(name, size, fill = NAME_FILL) {
-  const key = name + "/" + size + "/" + fill;
-  if (namePictures.has(key)) return namePictures.get(key);
-  const px = size * NAME_RES, pad = Math.ceil(px * 0.3);
-  const c = document.createElement("canvas");
-  let g = c.getContext("2d");
-  const font = `bold ${px}px "${FONT}"`;
-  g.font = font;
-  c.width = Math.ceil(g.measureText(name).width + 2 * pad);
-  c.height = Math.ceil(px * 1.1 + 2 * pad);
-  g = c.getContext("2d", { willReadFrequently: true });
-  g.font = font;
-  g.textAlign = "center";
-  g.textBaseline = "bottom";
-  // Pink letters with a black outline.
-  const [x, y] = [c.width / 2, c.height - pad];
-  g.lineJoin = "round";
-  g.lineWidth = px * 0.18;
-  g.strokeStyle = NAME_OUTLINE;
-  g.strokeText(name, x, y);
-  g.fillStyle = fill;
-  g.fillText(name, x, y);
-  // soft (true): keep the halo's see-through edge instead of cutting it crisp.
-  const pic = { ...DreamAssets.filterCanvas(c, NAME_RES, true), pad };
-  if (document.fonts.check(font)) namePictures.set(key, pic);   // try again once the font is in
-  return pic;
 }
 
 // Riders on the bus, as [drawing, dx, dy], by layer.
@@ -2214,76 +2002,6 @@ function riders(now) {
   }
   for (const id of walkers.keys()) if (!here.has(id)) walkers.delete(id);
   return { back, standing, front };
-}
-
-// Frosted glass on every window but yours: the band behind it blurred, the
-// glass tinted, the story written on it, and a soft-edged hole cut where
-// your window is. All on its own layer, then laid over the bus.
-// In this version (the puppet test) there is no frost: every window is as
-// clear as yours (FROSTED false).
-const FROSTED = false;
-function drawFrost(now, a, b) {
-  const g = frost, ctx = g.drawingContext;
-  g.clear();
-  if (!FROSTED) return;
-  const pd = pixelDensity();
-  const [x, y, w, h] = [Math.min(a.x, b.x), a.y, Math.abs(b.x - a.x), b.y - a.y];
-  const left = Math.max(0, x), right = Math.min(mainCanvas.width, x + w);
-  const top = Math.max(0, y), bottom = Math.min(mainCanvas.height, y + h);
-  if (right > left && bottom > top) {
-    const [bx, by, bw, bh] = [left, top, right - left, bottom - top];
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.beginPath();
-    ctx.rect(bx, by, bw, bh);
-    ctx.clip();
-    if (blurWorks) {
-      ctx.filter = `blur(${4 * pd}px)`;
-      ctx.drawImage(mainCanvas, bx, by, bw, bh, bx, by, bw, bh);
-      ctx.filter = "none";
-    } else {
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(shrink(mainCanvas, bx, by, bw, bh, 1 / (3 * pd)), bx, by, bw, bh);
-    }
-    ctx.restore();
-  }
-
-  g.push();
-  toBus(g, now);
-  // Glass: Window, half see-through, cut at the pillar behind the small
-  // front window; the front window gets a flat patch of the same blue.
-  ctx.save();
-  ctx.globalAlpha = 0.5;
-  ctx.beginPath();
-  ctx.rect(320, 0, W - 320, H);
-  ctx.clip();
-  paint(ctx, sprites.window, now);
-  ctx.restore();
-  g.noStroke();
-  g.fill(...GLASS, 128);
-  g.beginShape();
-  FRONT_GLASS.forEach(([px, py]) => g.vertex(px, py));
-  g.endShape(CLOSE);
-
-  // (The story is no longer written on the windows: it goes round the ribbon, drawRibbon.)
-
-  // The hole: fully clear inside your window, fading out at its edges.
-  const l = holeL.at(now), r = holeR.at(now);
-  const stop = v => Math.min(1, Math.max(0, v / W));
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  const s1 = stop(l - 0.014 * W), s2 = Math.max(s1, stop(l + 0.006 * W));
-  const s3 = Math.max(s2, stop(r - 0.02 * W)), s4 = Math.max(s3, stop(r));
-  grad.addColorStop(s1, "rgba(0,0,0,0)");
-  grad.addColorStop(s2, "rgba(0,0,0,1)");
-  grad.addColorStop(s3, "rgba(0,0,0,1)");
-  grad.addColorStop(s4, "rgba(0,0,0,0)");
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, -H, W, 3 * H);
-  ctx.globalCompositeOperation = "source-over";
-  g.pop();
-
-  image(g, 0, 0, width, height);
 }
 
 // --- The route -------------------------------------------------------------------
@@ -2355,134 +2073,26 @@ function drawRoute(now, t) {
   pop();
 }
 
-// --- The checklist ---------------------------------------------------------------
-// While you ride, a button in the top left corner ("CHECKLIST").
-// Pressing it opens the list under it, in a hand-drawn note like the
-// buttons, and pressing it again closes it. Each thing gets a tick when
-// you've done it.
-// Each thing is written as what kind it is: "Something fun" (the 67),
-// "Something gross" (burp), "Something sweet" (bubbles), in that order.
-const CHECKLIST = Object.keys(BusTexts.en.kinds);
-const lowerFirst = s => s[0].toLowerCase() + s.slice(1);
-let checklistOpen = false;
-const checklistShown = () => me.where === "bus" || ride.over;
-const iconsRight = () => Math.min(VIEW_W - 1.5 * PCT, screenRight() - 1.5 * PCT);
+// The pass button is a picture, not words: ICON_BUTTON times the size of
+// the words is its height. On a computer its key (P) is drawn beside it as
+// a little keyboard key, this big.
 const iconsLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
-const checklistSize = () => (touchScreen() ? 2.6 : 2) * PCT;
-// The checklist and pass buttons are pictures, not words: ICON_BUTTON times
-// the size of the words is their height.
+const iconSize = () => (touchScreen() ? 2.6 : 2) * PCT;
 const ICON_BUTTON = 2.6;
-// On a computer, the key for each (P, L) is drawn beside it as a little
-// keyboard key, this big: right of the pass (top left corner), left of the
-// checklist (top right corner). The checklist opens below its button.
 const KEY_HINT = 2 * VIEW_W / 100, KEY_CAP = 3.4 * VIEW_W / 100;   // the letter, and the key around it
-function checklistButton() {
-  const h = checklistSize() * ICON_BUTTON;
-  return { id: "checklist", key: "L", x: iconsRight() - h, y: 1.5 * PCT, w: h, h, icon: drawChecklistIcon, enabled: true, tilt: -1.5,
-    do: () => { checklistOpen = !checklistOpen; } };
-}
-// A little clipboard with three lines, a tick in each box you've done.
-function drawChecklistIcon(b) {
-  const s = b.h, lw = 0.25 * PCT;
-  stroke(BLUE);
-  strokeWeight(lw);
-  noFill();
-  rect(-0.27 * s, -0.33 * s, 0.54 * s, 0.68 * s, 0.06 * s);       // the board
-  fill(BLUE);
-  rect(-0.11 * s, -0.39 * s, 0.22 * s, 0.1 * s, 0.03 * s);         // its clip
-  CHECKLIST.forEach((a, i) => {
-    const y = -0.14 * s + i * 0.18 * s, box = 0.1 * s, bx = -0.19 * s;
-    noFill();
-    rect(bx, y - box / 2, box, box, 0.015 * s);
-    line(bx + 0.16 * s, y, 0.19 * s, y);
-    if (me.done.includes(a)) {
-      line(bx + box * 0.15, y, bx + box * 0.45, y + box * 0.35);
-      line(bx + box * 0.45, y + box * 0.35, bx + box * 1.05, y - box * 0.55);
-    }
-  });
-}
-
-function drawChecklist(now) {
-  if (!checklistShown() || !checklistOpen) return;
-  const size = checklistSize();
-  const under = checklistButton();
-  const things = CHECKLIST.map(a => ({ text: texts().kinds[a], done: me.done.includes(a) }));
-  push();
-  toView();
-  textFont(FONT);
-  textStyle(BOLD);
-  textSize(size);
-  const gap = size * 1.45, box = size * 0.8;
-  const w = Math.max(...things.map(t => textWidth(t.text) + size * 1.6)) + 3 * PCT;
-  const h = gap * things.length + 1.6 * PCT;
-  // Under the checklist button, its right edge on the button's.
-  translate(under.x + under.w - w, under.y + under.h + 1.2 * PCT);
-  rotate(radians(-1));
-  stroke(INK);
-  strokeWeight(0.35 * PCT);
-  fill(PAPER);
-  rect(0, 0, w, h, 2.2 * PCT, 0.8 * PCT, 2 * PCT, 0.9 * PCT);
-  textAlign(LEFT, CENTER);
-  const bx = 1.5 * PCT;
-  let y = 0.8 * PCT - gap / 2;
-  for (const t of things) {
-    y += gap;
-    stroke(INK);
-    strokeWeight(0.25 * PCT);
-    noFill();
-    rect(bx, y - box / 2, box, box, 0.3 * PCT);
-    if (t.done) {                                   // a tick
-      stroke(BLUE);
-      strokeWeight(0.45 * PCT);
-      line(bx + box * 0.15, y, bx + box * 0.45, y + box * 0.35);
-      line(bx + box * 0.45, y + box * 0.35, bx + box * 1.05, y - box * 0.55);
-    }
-    noStroke();
-    fill(t.done ? GREY_BLUE : BLUE);
-    text(t.text, bx + size * 1.6, y);
-  }
-  pop();
-}
 
 // --- Buttons ---------------------------------------------------------------------
 // Drawn in the view, in the hand-drawn style of the bus: wobbly corners,
-// grey outline. The action button above your window, your pass in the top
-// left corner and the checklist in the top right one; on touch screens, walking buttons at either end.
+// grey outline. Your pass in the top left corner; on touch screens, walking
+// buttons at either end.
 let buttons = [];
 let pressed = null, pressedAt = -1e9;
 const PCT = VIEW_W / 100;   // 1% of the view's width
-// The action button sits in the white band between the roof and your window,
-// and rides with the bus (it goes up and down when it bounces).
-// The middle of that band above each window, on the bus drawing:
-const ACTION_BAND = [59, 43, 47, 52, 61, 67, 74, 72];
-const ACTION_Y = 0.155 * VIEW_H;   // at the bus stop, where there's no bus: in the view
-// A point of the bus drawing, in view units, as the bus is now (see toBus).
-function busToView(bx, by, now) {
-  const [lift, tilt] = keyframe(WIGGLE, drive), a = radians(tilt);
-  const dx = bx - 0.5 * W, dy = by - 0.9 * H;
-  return {
-    x: dx * Math.cos(a) - dy * Math.sin(a) + 0.5 * W - viewX.at(now),
-    y: dx * Math.sin(a) + dy * Math.cos(a) + 0.9 * H + lift + BUS_TOP,
-  };
-}
-function actionY(now) {
-  if (atStop()) return ACTION_Y;
-  return busToView(viewX.at(now) + VIEW_W / 2, ACTION_BAND[shownWindow] ?? ACTION_BAND[1], now).y;
-}
-
 function drawButtons(now) {
   const touch = touchScreen();
-  const label = ride.over ? texts().nextBus : texts().doIt;
-  const size = (touch ? 3 : 2.4) * PCT;
   textFont(FONT);
   textStyle(BOLD);
-  textSize(size);
-  const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
-  buttons = [];
-  if (SHOW_ACTIONS && (ride.over || doable(now).length))
-    buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: actionY(now) - h / 2, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
-  if (SHOW_ACTIONS && checklistShown()) buttons.push(checklistButton());
-  buttons.push(passButton());
+  buttons = [passButton()];
   if (touch && me.where === "bus") {
     const side = 5.5 * PCT, y = 0.725 * VIEW_H;
     buttons.push({ id: "front", x: 3 * PCT, y, w: side, h: side, label: "‹", size: 4 * PCT, enabled: true, tilt: -3, do: () => walk(-1) });
@@ -2498,7 +2108,7 @@ function drawButtons(now) {
     const down = pressed === b.id && now - pressedAt < 150;
     push();
     translate(b.x + b.w / 2, b.y + b.h / 2);
-    rotate(radians(hover && b.id === "action" ? 1 : b.enabled ? b.tilt : 0));
+    rotate(radians(b.enabled ? b.tilt : 0));
     scale(down ? 0.94 : hover ? 1.04 : 1);
     stroke(INK);
     strokeWeight(0.35 * PCT);
@@ -2519,7 +2129,7 @@ function drawButtons(now) {
       // goes down when the key (or the button) is pressed.
       const cap = KEY_CAP, depth = 0.5 * PCT, sink = down ? depth * 0.7 : 0;
       const beside = 0.8 * PCT, ky = b.y + b.h / 2 - cap / 2;
-      const kx = b.id === "checklist" ? b.x - beside - cap : b.x + b.w + beside;   // beside its button, on the inner side
+      const kx = b.x + b.w + beside;   // beside its button, on the inner side
       stroke(INK);
       strokeWeight(0.3 * PCT);
       fill(GREY_BLUE);
@@ -2547,14 +2157,6 @@ function pressAt(px, py) {
   pressed = b.id;
   pressedAt = millis();
   b.do();
-}
-
-// The things on your checklist you can do right now: burp sitting down, the
-// 67 next to someone, bubbles while a bird flies past your window. The ones
-// not ticked off yet come first.
-function doable(now) {
-  const can = R.ORDER.filter(a => R.canDo(ride, me, a, birdNear(now)));
-  return [...can.filter(a => !me.done.includes(a)), ...can.filter(a => me.done.includes(a))];
 }
 
 // Play again: a new ride from the bus stop, with your pass already out. The
@@ -2640,22 +2242,12 @@ function playAgain(withPass = true) {
   newRide();
   others.clear();                        // the live riders come back on the new ride
   sentState = "";
-  logs.actions = []; logs.mixes = []; fresh = null;
+  logs.actions = []; logs.mixes = [];
   walkers.clear();
   shownWindow = -1;
   stoppedUntil = 0;
-  checklistOpen = false;
   openPass(withPass);
   begin();
-}
-
-function pressAction() {
-  if (ride.over) { playAgain(); return; }
-  const action = doable(millis())[0];
-  if (!action) return;
-  const lines = R.act(ride, clock(), action);
-  lines.forEach(write);
-  if (lines.length) window.Live?.send({ lines: lines.map(l => ({ text: l.text, texts: l.texts, kind: l.kind, row: l.row })) });
 }
 
 // In the bus you sit only when you click a free seat: you walk there, row by
@@ -2705,8 +2297,7 @@ function walk(dir) {
   meBobAt = millis();
 }
 
-// Arrow keys walk; P opens and closes your pass, L your checklist (like
-// pressing their buttons). Opened from your own computer (localhost), S skips
+// Arrow keys walk; P opens and closes your pass (like pressing its button). Opened from your own computer (localhost), S skips
 // the wait: the ride's clock jumps to SKIP_TO before the next stop.
 const ON_MY_COMPUTER = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const SKIP_TO = 1500;   // ms
@@ -2831,7 +2422,7 @@ function keyPressed() {
   if (devOpen() && (k === "1" || k === "2" || k === "3")) { devJump({ 1: "stop", 2: "bus", 3: "end" }[k]); return false; }
   if (devOpen() && k === "4") { addBot(); return false; }
   if (devOpen() && k === "5") { toggleStopOnly(); return false; }
-  const b = buttons.find(b => b.id === (k === "p" ? "pass" : k === "l" ? "checklist" : null));
+  const b = buttons.find(b => b.id === (k === "p" ? "pass" : null));
   if (b) { pressed = b.id; pressedAt = millis(); b.do(); return false; }
 }
 
@@ -2863,6 +2454,7 @@ function sendMe() {
   if (!window.Live || !LIVE || !ready) return;
   const state = { v: TIMETABLE, name: me.name, last: me.last, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane,
     lookAt: (gaze.r && pidOf(gaze.r)) || null,     // whose face your mouse is on
+    look: myLook,                                    // where your head is turned ("c", "3", "f0"…)
     stop: stopOnly,                                  // only the bus stop (?stop): see holdBus
     at: atStop() ? { x: Math.round(myStop.x / 16) * 16, feet: Math.round(myStop.feet / 4) * 4, seat: myStop.seat,
       sitting: myStop.sitting, scoot: Math.round(myStop.scoot) } : null };   // where you are at the stop
@@ -2896,6 +2488,7 @@ function syncPeople() {
     }
     r.name = st.name;
     r.lookAt = st.lookAt ?? null;
+    r.look = typeof st.look === "string" && LOOK_NAME.test(st.look) ? st.look : null;   // older pages don't send it
     r.stopAt = st.at ?? null;
     r.last = st.last ?? null;
     // Counted from your stop, like the rules count them. Only the stop (?stop):

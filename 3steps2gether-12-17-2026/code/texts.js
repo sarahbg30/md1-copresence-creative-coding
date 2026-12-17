@@ -4,10 +4,8 @@
 //
 // actions: what someone does, after their name ({who} is their neighbour).
 // yours: the same said to you, on your checklist and your pass.
-// doIt: the action button.
 // passLine: what the game is, written on your bus pass; backLine: what's written on its back.
 // board: what's written on the bus stop's blue board.
-// kinds: what each thing is on the checklist ("Something fun"…), in the checklist's order.
 // mixes: one line for every pair of actions, {A} and {B} as in rules.js.
 // stops: the four stops on the route; every one is just "the bus stop".
 // names: the riders' names (rules.js takes the list from the English ones).
@@ -25,8 +23,7 @@
     name: "English",
     actions: zip(ORDER, ["burps", "does the 67 with {who}", "blows bubbles at a bird"]),
     yours: zip(ORDER, ["burp", "do the 67", "blow bubbles"]),
-    doIt: "do something", passLine: "You are going to spend time with strangers for three bus stops.", backLine: "Write your own journey", board: "Waiting for the bus",
-    kinds: { sixseven: "Something fun", burp: "Something gross", bubbles: "Something sweet" },
+    passLine: "You are going to spend time with strangers for three bus stops.", backLine: "Write your own journey", board: "Waiting for the bus",
     nobody: "nobody",
     mixes: zip(MIXES, [
       "{A} and {B} burp at the same time, then look out of the window",
@@ -38,7 +35,7 @@
     ]),
     stops: ["the bus stop", "the bus stop", "the bus stop", "the bus stop"],
     names: zip(NAMES, ["Pig", "Pigeon", "Frog", "Snail", "Cat", "Dog", "Sheep", "Octopus", "Clownfish", "Carp", "Crab", "Leek", "Tomato", "Olive", "Cucumber", "Broccoli", "Spinach", "Eggplant", "Ginger", "Potato", "Onion", "Artichoke", "Avocado", "Banana", "Orange", "Grapefruit", "Apricot", "Cherry", "Pear", "Peach", "Lemon", "Clementine", "Blueberry", "Mango", "Coconut", "Apple", "Pomegranate", "Cantaloupe", "Egg", "Milk", "Juice", "Cream", "Flour", "Yeast", "Water", "Soda", "Monster"]),
-    nextBus: "next bus", turn: "turn your phone sideways\nto ride the bus", full: "full screen",
+    turn: "turn your phone sideways\nto ride the bus", full: "full screen",
     hint: "To play full screen, tap <b>Share</b>, then <b>Add to Home Screen</b>.<br>Then open 3stops 2gether from your home screen.<br><br><small>(tap to close)</small>",
     and: "and",
     stop: () => "Bus stop.",
@@ -54,8 +51,7 @@
     name: "Français",
     actions: zip(ORDER, ["rote", "fait le 67 avec {who}", "fait des bulles pour un oiseau"]),
     yours: zip(ORDER, ["roter", "faire le 67", "faire des bulles"]),
-    doIt: "faire quelque chose", passLine: "Tu vas passer du temps avec des inconnus pendant trois arrêts de bus.", backLine: "Écris ton propre voyage", board: "Bienvenue à l'arrêt de bus",
-    kinds: { sixseven: "Un truc drôle", burp: "Un truc dégoûtant", bubbles: "Un truc mignon" },
+    passLine: "Tu vas passer du temps avec des inconnus pendant trois arrêts de bus.", backLine: "Écris ton propre voyage", board: "Bienvenue à l'arrêt de bus",
     nobody: "personne",
     mixes: zip(MIXES, [
       "{A} et {B} rotent en même temps, puis regardent par la fenêtre",
@@ -67,7 +63,7 @@
     ]),
     stops: ["l'arrêt de bus", "l'arrêt de bus", "l'arrêt de bus", "l'arrêt de bus"],
     names: zip(NAMES, ["Cochon", "Pigeon", "Grenouille", "Escargot", "Chat", "Chien", "Mouton", "Poulpe", "Poisson-clown", "Carpe", "Crabe", "Poireau", "Tomate", "Olive", "Concombre", "Brocoli", "Épinard", "Aubergine", "Gingembre", "Patate", "Oignon", "Artichaut", "Avocat", "Banane", "Orange", "Pamplemousse", "Abricot", "Cerise", "Poire", "Pêche", "Citron", "Clémentine", "Myrtille", "Mangue", "Coco", "Pomme", "Grenade", "Melon", "Œuf", "Lait", "Jus", "Crème", "Farine", "Levure", "Eau", "Soda", "Monster"]),
-    nextBus: "bus suivant", turn: "tourne ton téléphone\npour prendre le bus", full: "plein écran",
+    turn: "tourne ton téléphone\npour prendre le bus", full: "plein écran",
     hint: "Pour jouer en plein écran, touche <b>Partager</b>, puis <b>Sur l'écran d'accueil</b>.<br>Ouvre ensuite 3stops 2gether depuis ton écran d'accueil.<br><br><small>(touche pour fermer)</small>",
     and: "et",
     stop: () => "Arrêt de bus.",
@@ -83,8 +79,7 @@
     name: "Español",
     actions: zip(ORDER, ["eructa", "hace el 67 con {who}", "hace pompas para un pájaro"]),
     yours: zip(ORDER, ["eructar", "hacer el 67", "hacer pompas"]),
-    doIt: "hacer algo", passLine: "Vas a pasar un rato con desconocidos durante tres paradas de autobús.", backLine: "Escribe tu propio viaje", board: "Bienvenido a la parada de autobús",
-    kinds: { sixseven: "Algo divertido", burp: "Algo asqueroso", bubbles: "Algo tierno" },
+    passLine: "Vas a pasar un rato con desconocidos durante tres paradas de autobús.", backLine: "Escribe tu propio viaje", board: "Bienvenido a la parada de autobús",
     nobody: "nadie",
     mixes: zip(MIXES, [
       "{A} y {B} eructan a la vez y luego miran por la ventana",
@@ -96,7 +91,7 @@
     ]),
     stops: ["la parada de autobús", "la parada de autobús", "la parada de autobús", "la parada de autobús"],
     names: zip(NAMES, ["Cerdo", "Paloma", "Rana", "Caracol", "Gato", "Perro", "Oveja", "Pulpo", "Pez-payaso", "Carpa", "Cangrejo", "Puerro", "Tomate", "Aceituna", "Pepino", "Brócoli", "Espinaca", "Berenjena", "Jengibre", "Patata", "Cebolla", "Alcachofa", "Aguacate", "Plátano", "Naranja", "Pomelo", "Albaricoque", "Cereza", "Pera", "Melocotón", "Limón", "Clementina", "Arándano", "Mango", "Coco", "Manzana", "Granada", "Melón", "Huevo", "Leche", "Zumo", "Nata", "Harina", "Levadura", "Agua", "Refresco", "Monster"]),
-    nextBus: "siguiente autobús", turn: "gira el teléfono\npara subir al autobús", full: "pantalla completa",
+    turn: "gira el teléfono\npara subir al autobús", full: "pantalla completa",
     hint: "Para jugar en pantalla completa, toca <b>Compartir</b> y luego <b>Añadir a pantalla de inicio</b>.<br>Después abre 3stops 2gether desde tu pantalla de inicio.<br><br><small>(toca para cerrar)</small>",
     and: "y",
     stop: () => "Parada de autobús.",
@@ -112,8 +107,7 @@
     name: "Deutsch",
     actions: zip(ORDER, ["rülpst", "macht die 67 mit {who}", "pustet Seifenblasen für einen Vogel"]),
     yours: zip(ORDER, ["rülpsen", "die 67 machen", "Seifenblasen pusten"]),
-    doIt: "etwas tun", passLine: "Du verbringst drei Haltestellen lang Zeit mit Fremden.", backLine: "Schreib deine eigene Reise", board: "Willkommen an der Bushaltestelle",
-    kinds: { sixseven: "Etwas Lustiges", burp: "Etwas Ekliges", bubbles: "Etwas Süßes" },
+    passLine: "Du verbringst drei Haltestellen lang Zeit mit Fremden.", backLine: "Schreib deine eigene Reise", board: "Willkommen an der Bushaltestelle",
     nobody: "niemandem",
     mixes: zip(MIXES, [
       "{A} und {B} rülpsen gleichzeitig und schauen dann aus dem Fenster",
@@ -125,7 +119,7 @@
     ]),
     stops: ["Bushaltestelle", "Bushaltestelle", "Bushaltestelle", "Bushaltestelle"],
     names: zip(NAMES, ["Schwein", "Taube", "Frosch", "Schnecke", "Katze", "Hund", "Schaf", "Krake", "Clownfisch", "Karpfen", "Krabbe", "Lauch", "Tomate", "Olive", "Gurke", "Brokkoli", "Spinat", "Aubergine", "Ingwer", "Kartoffel", "Zwiebel", "Artischocke", "Avocado", "Banane", "Orange", "Grapefruit", "Aprikose", "Kirsche", "Birne", "Pfirsich", "Zitrone", "Clementine", "Heidelbeere", "Mango", "Kokosnuss", "Apfel", "Granatapfel", "Melone", "Ei", "Milch", "Saft", "Sahne", "Mehl", "Hefe", "Wasser", "Limo", "Monster"]),
-    nextBus: "nächster Bus", turn: "dreh dein Handy quer,\num Bus zu fahren", full: "Vollbild",
+    turn: "dreh dein Handy quer,\num Bus zu fahren", full: "Vollbild",
     hint: "Für Vollbild tippe auf <b>Teilen</b>, dann auf <b>Zum Home-Bildschirm</b>.<br>Öffne 3stops 2gether dann von deinem Home-Bildschirm.<br><br><small>(tippen zum Schließen)</small>",
     and: "und",
     stop: () => "Bushaltestelle.",
@@ -141,8 +135,7 @@
     name: "Čeština",
     actions: zip(ORDER, ["si říhne", "dělá 67 s {who}", "fouká bubliny na ptáka"]),
     yours: zip(ORDER, ["říhnout si", "udělat 67", "foukat bubliny"]),
-    doIt: "udělat něco", passLine: "Strávíš chvíli s cizími lidmi, tři zastávky autobusem.", backLine: "Napiš si vlastní cestu", board: "Vítejte na zastávce",
-    kinds: { sixseven: "Něco vtipného", burp: "Něco nechutného", bubbles: "Něco roztomilého" },
+    passLine: "Strávíš chvíli s cizími lidmi, tři zastávky autobusem.", backLine: "Napiš si vlastní cestu", board: "Vítejte na zastávce",
     nobody: "nikoho",
     mixes: zip(MIXES, [
       "{A} a {B} si říhnou ve stejnou chvíli a pak se dívají z okna",
@@ -154,7 +147,7 @@
     ]),
     stops: ["zastávka", "zastávka", "zastávka", "zastávka"],
     names: zip(NAMES, ["Prase", "Holub", "Žába", "Šnek", "Kočka", "Pes", "Ovce", "Chobotnice", "Klaun", "Kapr", "Krab", "Pórek", "Rajče", "Oliva", "Okurka", "Brokolice", "Špenát", "Lilek", "Zázvor", "Brambora", "Cibule", "Artyčok", "Avokádo", "Banán", "Pomeranč", "Grep", "Meruňka", "Třešeň", "Hruška", "Broskev", "Citron", "Klementinka", "Borůvka", "Mango", "Kokos", "Jablko", "Granátovník", "Meloun", "Vejce", "Mléko", "Džus", "Smetana", "Mouka", "Droždí", "Voda", "Limonáda", "Monster"]),
-    nextBus: "další autobus", turn: "otoč telefon na šířku\na jeď autobusem", full: "celá obrazovka",
+    turn: "otoč telefon na šířku\na jeď autobusem", full: "celá obrazovka",
     hint: "Pro hru na celou obrazovku klepni na <b>Sdílet</b> a pak na <b>Přidat na plochu</b>.<br>Pak otevři 3stops 2gether z plochy.<br><br><small>(klepni pro zavření)</small>",
     and: "a",
     stop: () => "Zastávka.",
@@ -170,8 +163,7 @@
     name: "हिन्दी",
     actions: zip(ORDER, ["डकार ले रहे हैं", "{who} के साथ 67 कर रहे हैं", "चिड़िया के लिए बुलबुले उड़ा रहे हैं"]),
     yours: zip(ORDER, ["डकार लो", "67 करो", "बुलबुले उड़ाओ"]),
-    doIt: "कुछ करो", passLine: "तुम तीन बस स्टॉप तक अजनबियों के साथ समय बिताओगे।", backLine: "अपनी यात्रा ख़ुद लिखो", board: "बस स्टॉप पर आपका स्वागत है",
-    kinds: { sixseven: "कुछ मज़ेदार", burp: "कुछ घिनौना", bubbles: "कुछ प्यारा" },
+    passLine: "तुम तीन बस स्टॉप तक अजनबियों के साथ समय बिताओगे।", backLine: "अपनी यात्रा ख़ुद लिखो", board: "बस स्टॉप पर आपका स्वागत है",
     nobody: "किसी",
     mixes: zip(MIXES, [
       "{A} और {B} एक साथ डकार लेते हैं, फिर खिड़की से बाहर देखने लगते हैं",
@@ -183,7 +175,7 @@
     ]),
     stops: ["बस स्टॉप", "बस स्टॉप", "बस स्टॉप", "बस स्टॉप"],
     names: zip(NAMES, ["सुअर", "कबूतर", "मेंढक", "घोंघा", "बिल्ली", "कुत्ता", "भेड़", "ऑक्टोपस", "क्लाउनफ़िश", "कार्प", "केकड़ा", "लीक", "टमाटर", "ज़ैतून", "खीरा", "ब्रोकली", "पालक", "बैंगन", "अदरक", "आलू", "प्याज़", "आर्टिचोक", "एवोकाडो", "केला", "संतरा", "चकोतरा", "खुबानी", "चेरी", "नाशपाती", "आड़ू", "नींबू", "क्लेमेंटाइन", "ब्लूबेरी", "आम", "नारियल", "सेब", "अनार", "खरबूजा", "अंडा", "दूध", "जूस", "मलाई", "आटा", "ख़मीर", "पानी", "सोडा", "मॉन्स्टर"]),
-    nextBus: "अगली बस", turn: "बस में चढ़ने के लिए\nफ़ोन को आड़ा करो", full: "पूरी स्क्रीन",
+    turn: "बस में चढ़ने के लिए\nफ़ोन को आड़ा करो", full: "पूरी स्क्रीन",
     hint: "पूरी स्क्रीन पर खेलने के लिए <b>शेयर</b> दबाओ, फिर <b>होम स्क्रीन पर जोड़ें</b>।<br>फिर 3stops 2gether को अपनी होम स्क्रीन से खोलो।<br><br><small>(बंद करने के लिए दबाओ)</small>",
     and: "और",
     stop: () => "बस स्टॉप।",
@@ -199,8 +191,7 @@
     name: "Lebnēni",
     actions: zip(ORDER, ["tjasha2", "3am ya3mel el 67 ma3 {who}", "3am ynaffekh fa2a3at la 3asfoura"]),
     yours: zip(ORDER, ["tjasha2", "3mol el 67", "naffekh fa2a3at"]),
-    doIt: "3mol shi", passLine: "Rah tem2e shway wa2t ma3 ghoraba, tlet maw2fet bus.", backLine: "Ekteb re7letak enta", board: "Ahla w sahla bi maw2af el bus",
-    kinds: { sixseven: "Shi mahdoum", burp: "Shi mi2ref", bubbles: "Shi 7elo" },
+    passLine: "Rah tem2e shway wa2t ma3 ghoraba, tlet maw2fet bus.", backLine: "Ekteb re7letak enta", board: "Ahla w sahla bi maw2af el bus",
     nobody: "wala 7ada",
     mixes: zip(MIXES, [
       "{A} w {B} tjasha2o bi nafs el wa2t, w ba3den talla3o men el shebbek",
@@ -212,7 +203,7 @@
     ]),
     stops: ["maw2af el bus", "maw2af el bus", "maw2af el bus", "maw2af el bus"],
     names: zip(NAMES, ["Khanzir", "7amem", "Dofda3", "7alazoun", "Bsayne", "Kalb", "Kharouf", "Akhtabout", "Samket-mhar2aj", "Karp", "Salta3oun", "Kerrat", "Banadoura", "Zaytoun", "Khyar", "Brocoli", "Sbenegh", "Batenjen", "Zanjabil", "Batata", "Basal", "Ardishawke", "Avoca", "Moze", "Bourd2an", "Krifon", "Mishmosh", "Karaz", "Njase", "Durra2", "Laymoun", "Clementine", "Blueberry", "Manga", "Jawz-el-hind", "Tfe7a", "Remmene", "Shemmem", "Bayda", "7alib", "3asir", "2eshta", "Ta7in", "Khamira", "Mayy", "Gazouz", "Monster"]),
-    nextBus: "el bus el jeye", turn: "dawwer telefonak\nta terkab el bus", full: "sha2sha kemle",
+    turn: "dawwer telefonak\nta terkab el bus", full: "sha2sha kemle",
     hint: "Ta tel3ab 3al sha2sha kella, kbos <b>Share</b>, ba3den <b>Add to Home Screen</b>.<br>Ba3den ftah 3stops 2gether men el home screen.<br><br><small>(kbos ta tsakker)</small>",
     and: "w",
     stop: () => "Maw2af el bus.",
