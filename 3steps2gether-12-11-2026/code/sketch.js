@@ -166,6 +166,7 @@ const RIDE = "bus-ride/", STOP = "bus-stop/", OTHER = "background-assets/";
 // at you, "0" to "11" a little towards that hour (0 up, 3 right, 6 down,
 // 9 left), "f0" to "f11" further (when the mouse is far: up at the birds).
 const PUPPET = "puppet/", HOURS = [...Array(12).keys()];
+const BODY_FRAMES = { Wave: 10, Stretch: 10, Sway: 8, SitSway: 8, SitDown: 3 };
 const PUPPET_DIRS = ["c", ...HOURS.map(String), ...HOURS.map(h => "f" + h)];   // resized-assets is sorted into folders
 const TO_LOAD = [
   ["window", RIDE + "Window.png"], ["interior", RIDE + "InteriorBus.png"], ["seats", RIDE + "FrontSeats.png"],
@@ -176,12 +177,15 @@ const TO_LOAD = [
   ["StopShelter", STOP + "StopShelter.png"], ["StopGround", STOP + "StopGround.png"],
   ...["Blue", "Brown", "Orange"].map(c => [c + "Stop", STOP + c + "Stop.png"]),
   // The Blender puppets (test): blue and orange, standing and sitting, the
-  // head turned 9 ways (PUPPET_DIRS). Brown has none yet and keeps its drawing.
+  // head turned 25 ways (PUPPET_DIRS).
   // "Side": sitting in profile on the bus seats, facing the front of the bus.
   ...["Blue", "Orange"].flatMap(c => ["Stand", "Sit", "Side"].flatMap(p =>
-    PUPPET_DIRS.map(d => ["P" + c + p + d, PUPPET + c + p + "_" + d + ".png?v=4"]))),
+    PUPPET_DIRS.map(d => ["P" + c + p + d, PUPPET + c + p + "_" + d + ".png?v=6"]))),
   // and walking to the right, 8 steps (drawn flipped to walk left).
   ...["Blue", "Orange"].flatMap(c => [0, 1, 2, 3, 4, 5, 6, 7].map(i => ["P" + c + "Walk" + i, PUPPET + c + "Walk_" + i + ".png?v=1"])),
+  // what the body does on its own (BODY_MOVES), and sitting down
+  ...["Blue", "Orange"].flatMap(c => Object.entries(BODY_FRAMES).flatMap(([m, n]) =>
+    [...Array(n).keys()].map(i => ["P" + c + m + i, PUPPET + c + m + "_" + i + ".png?v=1"]))),
 ];
 let loaded = 0, ready = false, failed = null;
 
@@ -377,6 +381,7 @@ const pane = n => {
 };
 function write(line) {
   if (line.stop) return;   // "Bus stop.": the pass already shows the stops
+  if (ride.over) return;   // the end of the ride: no "… gets off here", the bus takes you back to the stop
   const log = line.kind === "mix" ? logs.mixes : logs.actions;
   log.push(line);
   if (log.length > KEEP) log.shift();
@@ -1141,8 +1146,12 @@ function draw() {
     sky += (now - lastMillis) * (atStop() ? SKY_AT_STOP : 1);
   }
   lastMillis = now;
+  dropAtStop(now);
 
-  if (atStop()) { drawStop(now, t); drawButtons(now); return; }
+  stepGaze(now);
+  push();
+  applyCloseUp();
+  if (atStop()) { drawStop(now, t); pop(); drawButtons(now); return; }
 
   drawSky(now);
   drawLandscape(now);
@@ -1161,6 +1170,7 @@ function draw() {
   drawBirds(drawingContext, now, "front");
   pop();
   drawWeather(now);
+  pop();
   drawRoute(now, t);   // the bus's way, above it: stops passed filled in
   drawChecklist(now);
   drawCard(drawingContext, now);   // when you open your pass
@@ -1227,11 +1237,34 @@ function benchRiders() {
 // --- Moving around the stop (test) ----------------------------------------------
 // You walk where you click on the sidewalk (in stop units: x along it, feet
 // how far in front), at WALK_SPEED. Clicking a free seat walks you in front of
-// it and sits you down; clicking anywhere else gets you up again. A free seat
+// it and sits you down; clicking your seat again gets you up. A free seat
 // under the mouse shows a light ellipse where you'd sit.
 const WALK_STEP = 26, WALK_SPEED = 330, WALK_X = [720, 1960], WALK_FEET = [548, 592], SEAT_FRONT = 556;
-const myStop = { ride: null, x: 1300, feet: 578, tx: 1300, tfeet: 578, seat: null, sitting: false, last: 0, walked: 0 };
+const myStop = { ride: null, x: 1300, feet: 578, tx: 1300, tfeet: 578, seat: null, sitting: false, last: 0, walked: 0, sat: -1e9, rose: -1e9, scoot: 0, scooted: 0 };
+// Seated, the arrow keys slide you slowly along the bench (SCOOT_SPEED stop
+// units a second), towards someone or away, never closer than SCOOT_GAP to the
+// middle of their seat nor off the bench's ends (SCOOT_END past the end seats).
+const SCOOT_SPEED = 25, SCOOT_GAP = 80, SCOOT_END = 30;
+function scootLimits() {
+  const bench = benchRiders(), j = myStop.seat;
+  let lo = seatX(0) - SCOOT_END, hi = seatX(bench.length - 1) + SCOOT_END;
+  bench.forEach((r, k) => {
+    if (!r || r === me) return;
+    if (k < j) lo = Math.max(lo, seatX(k) + SCOOT_GAP);
+    if (k > j) hi = Math.min(hi, seatX(k) - SCOOT_GAP);
+  });
+  return [lo - seatX(j), hi - seatX(j)];
+}
+// Sitting down and getting up: the SitDown frames, SIT_FRAME ms each
+// (backwards to get up), standing in front of the seat.
+const SIT_FRAME = 90, SIT_MS = SIT_FRAME * BODY_FRAMES.SitDown;
+function sitFrame(now) {
+  if (myStop.sitting && now - myStop.sat < SIT_MS) return "SitDown" + Math.floor((now - myStop.sat) / SIT_FRAME);
+  if (!myStop.sitting && now - myStop.rose < SIT_MS) return "SitDown" + (BODY_FRAMES.SitDown - 1 - Math.floor((now - myStop.rose) / SIT_FRAME));
+  return null;
+}
 function stopPoint(px, py) {
+  [px, py] = unzoomed(px, py);
   const x = (px - viewLeft) / zoom, y = (py - viewTop) / zoom;
   return [STOP_CX + (x - VIEW_W / 2) / STOP_SCALE, H + STOP_LIFT + (y - VIEW_H) / STOP_SCALE];
 }
@@ -1243,7 +1276,17 @@ function seatAt(px, py) {
 function seatX(j) { return BENCH[j] + sprites.BlueStop.w / 2; }
 function stopClick(px, py) {
   const j = seatAt(px, py);
-  myStop.sitting = false;
+  // Seated, only your own seat does something: a click on it gets you up,
+  // and you stay standing in front of it. Clicks elsewhere are ignored.
+  if (myStop.sitting) {
+    const [x, y] = stopPoint(px, py), s = sprites.BlueStop;
+    const onMe = Math.abs(x - seatX(myStop.seat) - myStop.scoot) < s.w / 2 && y >= s.y - 20 && y <= s.y + s.h;
+    if (j === myStop.seat || onMe) {   // your seat, or you: you get up where you'd slid to
+      const x = seatX(j) + myStop.scoot;
+      Object.assign(myStop, { rose: millis(), sitting: false, seat: null, x, tx: x, tfeet: myStop.feet, scoot: 0 });
+    }
+    return;
+  }
   if (j >= 0) { myStop.seat = j; myStop.tx = seatX(j); myStop.tfeet = SEAT_FRONT; return; }
   const [x, y] = stopPoint(px, py);
   myStop.seat = null;
@@ -1254,11 +1297,17 @@ function stepWalk(now) {
   if (myStop.ride !== ride) Object.assign(myStop, { ride, x: 1300, feet: 578, tx: 1300, tfeet: 578, seat: null, sitting: false, walked: 0 });
   const dt = Math.min(0.1, (now - myStop.last) / 1000);
   myStop.last = now;
-  if (myStop.sitting) return;
+  if (myStop.sitting && now - myStop.sat >= SIT_MS) {
+    const dir = (keyIsDown(RIGHT_ARROW) ? 1 : 0) - (keyIsDown(LEFT_ARROW) ? 1 : 0), [lo, hi] = scootLimits();
+    const was = myStop.scoot;
+    myStop.scoot = constrain(myStop.scoot + dir * SCOOT_SPEED * dt, lo, hi);
+    myStop.scooted = myStop.scoot !== was ? myStop.scooted + Math.abs(myStop.scoot - was) : 0;
+  }
+  if (myStop.sitting || now - myStop.rose < SIT_MS) { myStop.walked = 0; return; }
   const dx = myStop.tx - myStop.x, dy = myStop.tfeet - myStop.feet, d = Math.hypot(dx, dy), step = WALK_SPEED * dt;
   if (d <= step) {
     myStop.x = myStop.tx; myStop.feet = myStop.tfeet;
-    if (myStop.seat !== null) myStop.sitting = true;
+    if (myStop.seat !== null && !myStop.sitting) Object.assign(myStop, { sitting: true, sat: now, scoot: 0, scooted: 0 });
     myStop.walked = 0;
   } else {
     myStop.x += dx / d * step; myStop.feet += dy / d * step;
@@ -1280,40 +1329,194 @@ function puppetOf(r, pose) {
   const c = FILE[r.colour];
   return sprites["P" + c + pose + "c"] ? c : null;
 }
-function lookOf(r, now) {
-  if (r === me) return myLook;
+// Where the head is turned to (the frame shown), per rider. It never jumps:
+// every LOOK_STEP ms it moves one frame towards where they look, round the
+// clock an hour at a time, through the middle to go the other way.
+const LOOK_STEP = 55, shownLooks = new Map();
+const parseLook = l => l === "c" ? { ring: 0, hour: 0 } : l[0] === "f" ? { ring: 2, hour: +l.slice(1) } : { ring: 1, hour: +l };
+const lookName = ({ ring, hour }) => ring === 0 ? "c" : (ring === 2 ? "f" : "") + hour;
+function stepLook(from, to) {
+  if (from.ring === 0) return to.ring === 0 ? from : { ring: 1, hour: to.hour };
+  if (to.ring === 0) return { ring: from.ring - 1, hour: from.hour };
+  const d = ((to.hour - from.hour + 18) % 12) - 6;
+  if (Math.abs(d) > 3) return { ring: from.ring - 1, hour: from.hour };
+  if (d) return { ring: from.ring, hour: (from.hour + Math.sign(d) + 12) % 12 };
+  return { ring: from.ring + Math.sign(to.ring - from.ring), hour: from.hour };
+}
+// Now and then the body moves too: a wave, a stretch, the weight from one foot
+// to the other (standing) or a sway (sitting): every GESTURE_EVERY ms, at their
+// own moment; you, only once the mouse has been still for IDLE_MS. The head
+// first comes back to the middle (GESTURE_LEAD), then the frames play.
+// Returns the frame to draw ("Wave3"…), or null.
+const BODY_MOVES = { Stand: [["Wave", 110, 1], ["Sway", 150, 2], ["Stretch", 130, 1]], Sit: [["SitSway", 170, 2]] };
+const GESTURE_EVERY = 11000, GESTURE_LEAD = 250, IDLE_MS = 4000;
+let mouseStill = { x: 0, y: 0, since: 0 };
+function gestureAt(r, now, pose) {
+  const moves = BODY_MOVES[pose];
+  if (!moves) return null;
+  let t;
+  if (r === me) {
+    // still mouse, and not looking at something (else the head would leave it)
+    if (mouseX !== mouseStill.x || mouseY !== mouseStill.y || myLook !== "c") mouseStill = { x: mouseX, y: mouseY, since: now };
+    t = now - mouseStill.since - IDLE_MS;
+    if (t < 0) return null;
+  } else if (r === gaze.r || looksAtMe(r)) return null;   // busy looking at each other
+  else t = now + seedOf(r) * 53;
+  const turn = Math.floor(t / GESTURE_EVERY), [name, ms, loops] = moves[(turn + seedOf(r)) % moves.length];
+  const i = Math.floor((t % GESTURE_EVERY - GESTURE_LEAD) / ms);
+  if (i >= BODY_FRAMES[name] * loops) return null;
+  return i < 0 ? "lead" : name + (i % BODY_FRAMES[name]);
+}
+// What to draw for `r`: a frame of the body moving, or where the head looks.
+function poseOf(r, now, pose) {
+  const g = gestureAt(r, now, pose);
+  const look = lookOf(r, now, !!g);
+  return g && g !== "lead" && look === "c" ? g : look;
+}
+function lookOf(r, now, front = false) {
+  let want = front ? "c" : myLook;
+  const atMe = !front && looksAtMe(r) && lookToward(r, me);
+  if (atMe) want = atMe;   // their mouse is on your face: their head turns to you
+  else if (r !== me && !front) {
+    const turn = Math.floor(now / 2600 + seedOf(r) / 97);
+    want = PUPPET_LOOKS[(turn * 7 + seedOf(r)) % PUPPET_LOOKS.length];
+  }
+  let st = shownLooks.get(r);
+  if (!st) { st = { at: parseLook(want), next: now }; shownLooks.set(r, st); }
+  const to = parseLook(want);
+  if (now >= st.next) {   // one frame at a time, never several at once
+    st.at = stepLook(st.at, to);
+    st.next = Math.max(st.next + LOOK_STEP, now - LOOK_STEP / 2);
+  }
+  return lookName(st.at);
+}
+function seedOf(r) {
   let seed = 0;
   for (const ch of r.name || "") seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
-  const turn = Math.floor(now / 2600 + seed / 97);
-  return PUPPET_LOOKS[(turn * 7 + seed) % PUPPET_LOOKS.length];
+  return seed;
 }
 let myLook = "c";
 // Draws the puppet so that the middle of its feet is at (x, feet) and it is
 // `tall` high; returns where its face is, in the units drawn in.
 // `look` can also be "Walk0" to "Walk7": a step of the walk (pose "Stand").
-function drawPuppet(ctx, now, c, pose, look, x, feet, tall) {
-  const mid = sprites["P" + c + pose + "c"], s = sprites["P" + c + (look.startsWith("Walk") ? look : pose + look)] || mid;
-  const k = tall / mid.h, cx = mid.x + mid.w / 2, bottom = mid.y + mid.h;
-  ctx.drawImage(DreamAssets.frame(s, now), x + (s.x - cx) * k, feet + (s.y - bottom) * k, s.w * k, s.h * k);
-  return { x, y: feet + (PUPPET_HEAD[pose] - bottom) * k };
+// Still, they breathe: a little taller and back, BREATH of their height, in
+// BREATH_STEPS jumps over BREATH_MS (like everything else, a flipbook), each
+// one at their own moment (`seed`).
+const BREATH = 0.014, BREATH_MS = 3400, BREATH_STEPS = 8;
+function breath(now, seed) {
+  const step = Math.floor(((now + seed * 37) % BREATH_MS) / BREATH_MS * BREATH_STEPS);
+  return 1 + BREATH * (1 - Math.cos(step / BREATH_STEPS * 2 * Math.PI)) / 2;
+}
+function drawPuppet(ctx, now, c, pose, look, x, feet, tall, seed = 0) {
+  const walking = /^[A-Z]/.test(look);   // a frame of the body (Walk3, Wave0…), already moving
+  const mid = sprites["P" + c + pose + "c"], s = sprites["P" + c + (walking ? look : pose + look)] || mid;
+  const k = tall / mid.h, ky = walking ? k : k * breath(now, seed), cx = mid.x + mid.w / 2, bottom = mid.y + mid.h;
+  ctx.drawImage(DreamAssets.frame(s, now), x + (s.x - cx) * k, feet + (s.y - bottom) * ky, s.w * k, s.h * ky);
+  return { x, y: feet + (PUPPET_HEAD[pose] - bottom) * ky };
 }
 // In the bus: the puppet in place of a drawing `s` drawn at (dx, dy), as tall
-// as it and standing on the middle of its bottom. Brown keeps the drawing.
+// as it and standing on the middle of its bottom.
 // On the seats ("Side") they sit in profile, as tall as the profile drawing.
-function paintRider(ctx, s, now, dx, dy, r, pose) {
+// The front row (`front`, drawn as SittingFront) is nearer: the profile
+// puppet FRONT_SCALE bigger, and like in the drawing only down to the lap,
+// the bottom of the thighs on the drawing's bottom; the legs (FRONT_LEGS of
+// the profile drawing's height, lap to feet) are cut off, hidden by the seat.
+const FRONT_SCALE = 1.2, FRONT_LEGS = 0.3, FRONT_CUT = 6;
+function paintRider(ctx, s, now, dx, dy, r, pose, front = false) {
   const c = puppetOf(r, pose);
   if (!c) { paint(ctx, s, now, dx, dy); return; }
-  const tall = pose === "Side" ? sprites[c + "Sitting"].h : s.h;
-  const face = drawPuppet(ctx, now, c, pose, lookOf(r, now), s.x + dx + s.w / 2, s.y + dy + s.h, tall);
+  let tall = pose === "Side" ? sprites[c + "Sitting"].h : s.h, feet = s.y + dy + s.h;
+  if (front) {
+    tall *= FRONT_SCALE;
+    feet -= FRONT_CUT;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-1e4, -1e4, 2e4, feet + 1e4);
+    ctx.clip();
+    feet += tall * FRONT_LEGS;
+  }
+  const face = drawPuppet(ctx, now, c, pose, poseOf(r, now, pose), s.x + dx + s.w / 2, feet, tall, seedOf(r));
+  if (front) ctx.restore();
+  noteFace(ctx, r, face, now);
   if (r === me) followMouse(ctx, face);
 }
+// --- Looking at each other -------------------------------------------------------
+// Put the mouse on someone's face: your head turns to them. Who you look at
+// is shared (lookAt in your live state, their pid), so when they put their
+// mouse on your face, you see their head turn to you. Only when you both look
+// at each other, both heads there, the screen slowly zooms in on the two of you (GAZE_IN ms up to GAZE_MAX); look away
+// and it comes back (GAZE_OUT ms). Faces are kept where they'd be without the
+// zoom, so zooming doesn't push them out from under the mouse; GAZE_HOLD
+// (larger than GAZE_NEAR) keeps the look once it's caught.
+const GAZE_NEAR = 60, GAZE_HOLD = 120, GAZE_IN = 9000, GAZE_OUT = 1500, GAZE_MAX = 1.9;
+const faces = new Map();   // rider → { x, y, at }: their face last frame, screen pixels without the zoom
+let gaze = { r: null, since: 0 };
+// Is `r` (another player) looking at you, their mouse on your face?
+const looksAtMe = r => !!(r && r.lookAt && window.Live?.me && r.lookAt === window.Live.me());
+const pidOf = r => { for (const [pid, o] of others) if (o === r) return pid; return null; };
+const closeUp = { p: 0, x: 0, y: 0, last: 0 };   // p: 0 → 1, how far zoomed in, around (x, y)
+const closeUpK = () => 1 + (GAZE_MAX - 1) * (0.5 - 0.5 * Math.cos(Math.PI * closeUp.p));
+function unzoomed(px, py) {
+  const k = closeUpK();
+  return [closeUp.x + (px - closeUp.x) / k, closeUp.y + (py - closeUp.y) / k];
+}
+function noteFace(ctx, r, face, now) {
+  const d = pixelDensity(), p = ctx.getTransform().transformPoint(new DOMPoint(face.x, face.y));
+  const [x, y] = unzoomed(p.x / d, p.y / d);
+  faces.set(r, { x, y, at: now });
+}
+function hourToward(dx, dy) { return (Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 90) / 30) + 12) % 12; }
+function lookToward(a, b) {
+  const fa = faces.get(a), fb = faces.get(b);
+  if (!fa || !fb) return null;
+  // Always the big turn ("f"): the head (and a little the body) goes to them.
+  return "f" + hourToward(fb.x - fa.x, fb.y - fa.y);
+}
+// Once a frame, before drawing: who you look at, and the zoom.
+function stepGaze(now) {
+  const dt = Math.min(100, now - closeUp.last);
+  closeUp.last = now;
+  const [mx, my] = unzoomed(mouseX, mouseY), fresh = f => f && now - f.at < 1000;
+  let best = null, bd = GAZE_NEAR;
+  const held = faces.get(gaze.r);
+  if (gaze.r && fresh(held) && Math.hypot(mx - held.x, my - held.y) < GAZE_HOLD) best = gaze.r;
+  else for (const [r, f] of faces) {
+    const d = Math.hypot(mx - f.x, my - f.y);
+    if (r !== me && fresh(f) && d < bd) { bd = d; best = r; }
+  }
+  if (!fresh(faces.get(me))) best = null;
+  if (best !== gaze.r) gaze = { r: best, since: now };
+  const shown = r => { const st = shownLooks.get(r); return st && lookName(st.at); };
+  const theirs = gaze.r && looksAtMe(gaze.r) && lookToward(gaze.r, me);
+  const mutual = theirs && shown(gaze.r) === theirs && myLook !== "c" && shown(me) === myLook;
+  if (mutual) {
+    const a = faces.get(me), b = faces.get(gaze.r);
+    if (closeUp.p === 0) { closeUp.x = (a.x + b.x) / 2; closeUp.y = (a.y + b.y) / 2; }
+    else {   // drift with them (they may walk), slowly
+      closeUp.x += ((a.x + b.x) / 2 - closeUp.x) * 0.02;
+      closeUp.y += ((a.y + b.y) / 2 - closeUp.y) * 0.02;
+    }
+    closeUp.p = Math.min(1, closeUp.p + dt / GAZE_IN);
+  } else closeUp.p = Math.max(0, closeUp.p - dt / GAZE_OUT);
+}
+function applyCloseUp() {
+  const k = closeUpK();
+  translate(closeUp.x, closeUp.y);
+  scale(k);
+  translate(-closeUp.x, -closeUp.y);
+}
+
 // Turns my head towards the mouse, from where my face is drawn (stop units).
 function followMouse(ctx, face) {
+  // The mouse on someone's face: you look at their face itself, not only
+  // towards the mouse.
+  const at = gaze.r && lookToward(me, gaze.r);
+  if (at) { myLook = at; return; }
   const d = pixelDensity(), p = ctx.getTransform().transformPoint(new DOMPoint(face.x, face.y));
   const dx = mouseX - p.x / d, dy = mouseY - p.y / d;
   const far = Math.hypot(dx, dy);
   if (far < PUPPET_STILL) { myLook = "c"; return; }
-  const hour = (Math.round((Math.atan2(dy, dx) * 180 / Math.PI + 90) / 30) + 12) % 12;
+  const hour = hourToward(dx, dy);
   myLook = (far > PUPPET_FAR ? "f" : "") + hour;
 }
 
@@ -1343,7 +1546,7 @@ function drawStop(now, t) {
   for (const [x, y, w] of SHELTER_FEET) drawBlob(ctx, x, y, w);
   stepWalk(now);
   const bench = benchRiders();
-  bench.forEach((r, j) => r && drawBlob(ctx, BENCH[j] + SEAT_FEET, SEAT_SHADOW_Y, 90));
+  bench.forEach((r, j) => r && drawBlob(ctx, BENCH[j] + SEAT_FEET + (r === me ? myStop.scoot : 0), SEAT_SHADOW_Y, 90));
   standers(bench).forEach(({ at }) => drawBlob(ctx, at.x, at.feet, 110));
   if (!myStop.sitting) drawBlob(ctx, myStop.x, myStop.feet, 110);
   paint(ctx, sprites.StopShelter, now);
@@ -1364,8 +1567,9 @@ function drawStop(now, t) {
       ctx.save();
       ctx.translate(at.x, at.feet);
       if (w && myStop.left) ctx.scale(-1, 1);
-      const look = w ? "Walk" + (Math.floor(w / WALK_STEP) % 8) : lookOf(r, now);
-      const face = drawPuppet(ctx, now, c, "Stand", look, 0, 0, s.h * STAND_SCALE);
+      const look = w ? "Walk" + (Math.floor(w / WALK_STEP) % 8) : (r === me && sitFrame(now)) || poseOf(r, now, "Stand");
+      const face = drawPuppet(ctx, now, c, "Stand", look, 0, 0, s.h * STAND_SCALE, seedOf(r));
+      noteFace(ctx, r, face, now);
       if (r === me && !w) followMouse(ctx, face);
       ctx.restore();
       people.push({ r, x: at.x, y: at.feet - s.h * STAND_SCALE });
@@ -1394,8 +1598,15 @@ function drawStop(now, t) {
     if (!r) return;
     const s = sprites[FILE[r.colour] + "Stop"];
     const c = puppetOf(r, "Sit");
-    if (c) {
-      const face = drawPuppet(ctx, now, c, "Sit", lookOf(r, now), BENCH[j] + s.w / 2, s.y + s.h, s.h);
+    const sitting = r === me && sitFrame(now);
+    if (c && sitting) {   // still sitting down: in front of the seat, like standing
+      drawPuppet(ctx, now, c, "Stand", sitting, myStop.x, myStop.feet, sprites[FILE[r.colour] + "Standing"].h * STAND_SCALE);
+    } else if (c) {
+      // You, sliding along the bench: a wiggle (the sway frames) as you go.
+      const sliding = r === me && myStop.scooted > 0;
+      const look = sliding ? "SitSway" + (Math.floor(myStop.scooted / 5) % BODY_FRAMES.SitSway) : poseOf(r, now, "Sit");
+      const face = drawPuppet(ctx, now, c, "Sit", look, BENCH[j] + s.w / 2 + (r === me ? myStop.scoot : 0), s.y + s.h, s.h, seedOf(r));
+      noteFace(ctx, r, face, now);
       if (r === me) followMouse(ctx, face);
     } else paint(ctx, s, now, BENCH[j] - s.x);
     people.push({ r, x: BENCH[j] + s.w / 2, y: s.y });
@@ -1729,7 +1940,7 @@ function drawBus(now) {
     near.push({ r: me, x: s.x + meX.at(now) + s.w / 2, y: s.y + bob, near: true });
   }
   paint(ctx, sprites.seats, now);
-  front.forEach(([s, dx, dy, r]) => paintRider(ctx, s, now, dx, dy, r, "Side"));
+  front.forEach(([s, dx, dy, r]) => paintRider(ctx, s, now, dx, dy, r, "Side", true));
 
   // Where the frosted band is on the screen (device pixels).
   const m = ctx.getTransform();
@@ -1843,6 +2054,20 @@ function riders(now) {
       const bob = walking ? -0.012 * H * Math.sin(Math.PI * (now % 350) / 350) : 0;
       standing.push([sprites[FILE[r.colour] + "Standing"], tw.at(now), bob, r]);
       continue;
+    }
+    // Just got to their seat: the rules sit them down as they step into the
+    // row, but on screen they're still walking there (the step takes a
+    // while). They sit once they've arrived.
+    const tw = r === me ? meX : walkers.get(r.id);
+    if (tw) {
+      const x = standX(r.row) + (r === me ? 0 : ((r.id % 5) - 2) * 14) - DRAWN_ON[r.colour].stand;
+      tw.set(x, now);
+      if (Math.abs(tw.at(now) - x) > 1) {
+        here.add(r.id);
+        const bob = -0.012 * H * Math.sin(Math.PI * (now % 350) / 350);
+        standing.push([sprites[FILE[r.colour] + "Standing"], tw.at(now), bob, r]);
+        continue;
+      }
     }
     const isBack = r.lane === R.LANE.window;
     const s = sprites[FILE[r.colour] + (isBack ? "Sitting" : "SittingFront")];
@@ -2116,7 +2341,7 @@ function drawButtons(now) {
   textSize(size);
   const w = textWidth(label) + 4.8 * PCT, h = size + 1 * PCT;
   buttons = [];
-  if (ride.over || (SHOW_ACTIONS && doable(now).length))
+  if (SHOW_ACTIONS && (ride.over || doable(now).length))
     buttons.push({ id: "action", x: VIEW_W / 2 - w / 2, y: actionY(now) - h / 2, w, h, label, size, enabled: true, tilt: -1, do: pressAction });
   if (SHOW_ACTIONS && checklistShown()) buttons.push(checklistButton());
   buttons.push(passButton());
@@ -2196,7 +2421,16 @@ function doable(now) {
 
 // Play again: a new ride from the bus stop, with your pass already out. The
 // drawings and your language stay, so nothing loads again.
-function playAgain() {
+// The ride is over: the bus stays stopped DROP_MS, then drops you at the
+// stop for the next one (playAgain, your pass left closed).
+const DROP_MS = 2500;
+let overAt = null;
+function dropAtStop(now) {
+  if (!ride.over) { overAt = null; return; }
+  if (overAt === null) overAt = now;
+  if (now - overAt >= DROP_MS) { overAt = null; playAgain(false); }
+}
+function playAgain(withPass = true) {
   newRide();
   others.clear();                        // the live riders come back on the new ride
   sentState = "";
@@ -2205,7 +2439,7 @@ function playAgain() {
   shownWindow = -1;
   stoppedUntil = 0;
   checklistOpen = false;
-  openPass(true);
+  openPass(withPass);
   begin();
 }
 
@@ -2260,7 +2494,7 @@ function mousePressed() {
 // --- The other people, live ------------------------------------------------------
 // live.js (playhtml) shares where each person is. Here: every frame, your own
 // place goes out if it changed, and everyone on the same ride is put on your
-// bus as a rider (brown or orange; only you are blue). When someone presses
+// bus as a rider (orange; only you are blue). When someone presses
 // their action, their lines arrive in your window.
 const others = new Map();                // their playhtml id -> their rider here
 let sentState = "";
@@ -2270,7 +2504,8 @@ const colourOf = pid => R.COLOURS[[...pid].reduce((h, c) => h + c.charCodeAt(0),
 // still goes out while your tab is in the background (draw() pauses then).
 function sendMe() {
   if (!window.Live || !LIVE || !ready) return;
-  const state = { v: TIMETABLE, name: me.name, last: me.last, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane };
+  const state = { v: TIMETABLE, name: me.name, last: me.last, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane,
+    lookAt: (gaze.r && pidOf(gaze.r)) || null };   // whose face your mouse is on
   const json = JSON.stringify(state);
   if (json !== sentState) { sentState = json; window.Live.setMe(state); }
 }
@@ -2300,6 +2535,7 @@ function syncPeople() {
       others.set(pid, r);
     }
     r.name = st.name;
+    r.lookAt = st.lookAt ?? null;
     r.last = st.last ?? null;
     r.boardAt = st.boardAt - boardStop;   // counted from your stop, like the rules count them
     r.since = st.since;

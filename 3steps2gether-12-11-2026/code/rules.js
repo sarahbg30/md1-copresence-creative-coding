@@ -54,9 +54,10 @@
   const DOOR = 0;
 
   const NAMES = Object.keys(TEXT.en.names);   // "PIG", "PIGEON"…, in every language in texts.js
-  // You are the only blue one on the bus; everyone else is brown or orange.
+  // You are the only blue one on the bus; everyone else is orange (the two
+  // colours that have a puppet; brown is gone).
   const YOUR_COLOUR = "blue";
-  const COLOURS = ["brown", "orange"];
+  const COLOURS = ["orange"];
 
   const pick = (ride, list) => list[Math.floor(ride.rng() * list.length)];
   const between = (ride, lo, hi) => lo + ride.rng() * (hi - lo);
