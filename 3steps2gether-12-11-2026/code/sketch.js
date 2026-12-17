@@ -2826,7 +2826,8 @@ const colourOf = pid => R.COLOURS[[...pid].reduce((h, c) => h + c.charCodeAt(0),
 function sendMe() {
   if (!window.Live || !LIVE || !ready) return;
   const state = { v: TIMETABLE, name: me.name, last: me.last, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane,
-    lookAt: (gaze.r && pidOf(gaze.r)) || null };   // whose face your mouse is on
+    lookAt: (gaze.r && pidOf(gaze.r)) || null,     // whose face your mouse is on
+    stop: stopOnly };                                // only the bus stop (?stop): see holdBus
   const json = JSON.stringify(state);
   if (json !== sentState) { sentState = json; window.Live.setMe(state); }
 }
@@ -2858,7 +2859,10 @@ function syncPeople() {
     r.name = st.name;
     r.lookAt = st.lookAt ?? null;
     r.last = st.last ?? null;
-    r.boardAt = st.boardAt - boardStop;   // counted from your stop, like the rules count them
+    // Counted from your stop, like the rules count them. Only the stop (?stop):
+    // the bus never comes, so whoever came later waits for a later bus, but
+    // everyone on ?stop waits at the same stop, together.
+    r.boardAt = stopOnly && st.stop && st.where === "queue" ? 0 : st.boardAt - boardStop;
     r.since = st.since;
     if (st.where === "queue" && r.where !== "bus") {
       r.where = "queue";
