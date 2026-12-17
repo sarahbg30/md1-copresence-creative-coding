@@ -124,7 +124,7 @@ const LINE_LOOP = LINE_AT.pop();
 const CATCH_BY = 3000;
 // The bus timetable's version. Riders on another version have another
 // timetable, so they're on another bus: an older page reloads itself.
-const TIMETABLE = 2;
+const TIMETABLE = 3;   // 3: ?stop riders all wait at the same stop (older pages reload)
 const routeStop = n => LINE_STOPS[n % LINE_STOPS.length];
 const routeStopAt = n => Math.floor(n / LINE_STOPS.length) * LINE_LOOP + LINE_AT[n % LINE_STOPS.length];   // Date.now() time of stop n
 let boardStop = 0;                       // the stop where you get on, numbered from 1970
@@ -1223,8 +1223,16 @@ const STOP_SCALE = 0.9, STOP_CX = 1342;   // 1342: the middle of the shelter (81
 const STAND = [{ x: 960, feet: 556 }, { x: 1060, feet: 584 }, { x: 1470, feet: 592 }, { x: 1385, feet: 586 },
   { x: 1150, feet: 560 }, { x: 1250, feet: 588 }, { x: 1750, feet: 588 }, { x: 1565, feet: 590 }], STAND_SCALE = 1.21;
 // The ones standing, each with their spot, back row first so the front row covers it.
-const standers = bench => stopLine().filter(r => r !== me && !bench.includes(r)).slice(0, STAND.length)
-  .map((r, j) => ({ r, at: STAND[j] })).sort((a, b) => a.at.feet - b.at.feet);
+// Someone who shares their place (stopAt, from their page) stands where they
+// are; an older page doesn't, so it gets the next free spot.
+const standers = bench => {
+  const rest = stopLine().filter(r => r !== me && !bench.includes(r));
+  const placed = rest.filter(r => r.stopAt).map(r => ({ r, at: { x: r.sx, feet: r.sfeet } }));
+  const spots = rest.filter(r => !r.stopAt).slice(0, STAND.length).map((r, j) => ({ r, at: STAND[j] }));
+  return [...placed, ...spots].sort((a, b) => a.at.feet - b.at.feet);
+};
+// How far along the bench someone has slid from the middle of their seat.
+const scootOf = r => r === me ? myStop.scoot : r.stopAt?.sitting ? r.stopAt.scoot ?? 0 : 0;
 const BENCH = [1443, 1550, 1664];            // left edge of each seat on the bench
 // Where shadows go on the ground: under each foot of the shelter ([x, y of the
 // foot's bottom, width]), under the people on the bench (the middle of their
@@ -1254,8 +1262,16 @@ function stopLine() {
 // order they came, leaving the one you sit on (or walk to) for you.
 function benchRiders() {
   const others = stopLine().filter(r => r !== me), bench = [null, null, null];
-  for (let j = 0; j < bench.length; j++) if (j !== myStop.seat) bench[j] = others.shift() ?? null;
   if (myStop.seat !== null && myStop.sitting) bench[myStop.seat] = me;
+  // Those who share their place sit where they sat (you keep yours if you
+  // both took the same seat at once: they stand in front of it).
+  for (const r of others) {
+    const j = r.stopAt?.sitting ? r.stopAt.seat : -1;
+    if (j >= 0 && j < bench.length && !bench[j] && j !== myStop.seat) bench[j] = r;
+  }
+  // Older pages, sharing nothing: the free seats, in the order they came.
+  const old = others.filter(r => !r.stopAt);
+  for (let j = 0; j < bench.length; j++) if (!bench[j] && j !== myStop.seat) bench[j] = old.shift() ?? null;
   return bench;
 }
 
@@ -1372,6 +1388,25 @@ function stepWalk(now) {
     myStop.x += dx / d * step; myStop.feet += dy / d * step;
     if (Math.abs(dx) > 1) myStop.left = dx < 0;
     myStop.walked += step;
+  }
+}
+
+// The others at the stop walk to the place their page shares (stopAt), at
+// WALK_SPEED, with the steps of the walk, so they don't jump.
+let othersAt = 0;
+function stepOthers() {
+  const now = performance.now(), dt = Math.min(0.1, (now - othersAt) / 1000);
+  othersAt = now;
+  for (const r of others.values()) {
+    const a = r.stopAt;
+    if (!a) continue;
+    if (r.sx === undefined) { r.sx = a.x; r.sfeet = a.feet; r.walked = 0; }
+    const dx = a.x - r.sx, dy = a.feet - r.sfeet, d = Math.hypot(dx, dy), step = WALK_SPEED * 1.2 * dt;
+    if (d > 400) { r.sx = a.x; r.sfeet = a.feet; r.walked = 0; continue; }   // too far: there at once
+    if (d <= step) { r.sx = a.x; r.sfeet = a.feet; r.walked = 0; continue; }
+    r.sx += dx / d * step; r.sfeet += dy / d * step;
+    if (Math.abs(dx) > 1) r.left = dx < 0;
+    r.walked = (r.walked ?? 0) + step;
   }
 }
 
@@ -1638,8 +1673,9 @@ function drawStop(now, t) {
   // Shadows on the ground: under the shelter's feet, and under the people.
   for (const [x, y, w] of SHELTER_FEET) drawBlob(ctx, x, y, w);
   stepWalk(now);
+  stepOthers();
   const bench = benchRiders();
-  bench.forEach((r, j) => r && drawBlob(ctx, BENCH[j] + SEAT_FEET + (r === me ? myStop.scoot : 0), SEAT_SHADOW_Y, 90));
+  bench.forEach((r, j) => r && drawBlob(ctx, BENCH[j] + SEAT_FEET + scootOf(r), SEAT_SHADOW_Y, 90));
   standers(bench).forEach(({ at }) => drawBlob(ctx, at.x, at.feet, 110));
   if (!myStop.sitting && !(dropOff && !dropOff.out)) drawBlob(ctx, myStop.x, myStop.feet, 110);
   paint(ctx, sprites.StopShelter, now);
@@ -1656,10 +1692,10 @@ function drawStop(now, t) {
     const c = puppetOf(r, "Stand");
     if (c) {
       // Walking: the steps of the walk, one every WALK_STEP, turned the way you go.
-      const w = r === me ? myStop.walked : 0;
+      const w = r === me ? myStop.walked : r.walked ?? 0, left = r === me ? myStop.left : r.left;
       ctx.save();
       ctx.translate(at.x, at.feet);
-      if (w && myStop.left) ctx.scale(-1, 1);
+      if (w && left) ctx.scale(-1, 1);
       const look = w ? "Walk" + (Math.floor(w / WALK_STEP) % 8) : (r === me && sitFrame(now)) || poseOf(r, now, "Stand");
       const face = drawPuppet(ctx, now, c, "Stand", look, 0, 0, s.h * STAND_SCALE, seedOf(r));
       noteFace(ctx, r, face, now);
@@ -1677,7 +1713,7 @@ function drawStop(now, t) {
   };
   // The back row stands beside the bench, behind it. But someone standing in
   // front of a seated person (their feet are lower) is drawn in front of them.
-  const overSomeone = p => bench.some((r, j) => r && Math.abs(p.at.x - (seatX(j) + (r === me ? myStop.scoot : 0))) < 110);
+  const overSomeone = p => bench.some((r, j) => r && Math.abs(p.at.x - (seatX(j) + scootOf(r))) < 110);
   const behind = p => p.at.feet < 570 && !overSomeone(p);
   standing.filter(behind).forEach(stand);       // the back row, beside the bench
   // The free seat under the mouse, where you'd sit.
@@ -1702,7 +1738,7 @@ function drawStop(now, t) {
       // You, sliding along the bench: a wiggle (the sway frames) as you go.
       const sliding = r === me && myStop.scooted > 0;
       const look = sliding ? "SitSway" + (Math.floor(myStop.scooted / 5) % BODY_FRAMES.SitSway) : poseOf(r, now, "Sit");
-      const face = drawPuppet(ctx, now, c, "Sit", look, BENCH[j] + s.w / 2 + (r === me ? myStop.scoot : 0), s.y + s.h, s.h, seedOf(r));
+      const face = drawPuppet(ctx, now, c, "Sit", look, BENCH[j] + s.w / 2 + scootOf(r), s.y + s.h, s.h, seedOf(r));
       noteFace(ctx, r, face, now);
       if (r === me) followMouse(ctx, face);
     } else paint(ctx, s, now, BENCH[j] - s.x);
@@ -2827,7 +2863,9 @@ function sendMe() {
   if (!window.Live || !LIVE || !ready) return;
   const state = { v: TIMETABLE, name: me.name, last: me.last, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane,
     lookAt: (gaze.r && pidOf(gaze.r)) || null,     // whose face your mouse is on
-    stop: stopOnly };                                // only the bus stop (?stop): see holdBus
+    stop: stopOnly,                                  // only the bus stop (?stop): see holdBus
+    at: atStop() ? { x: Math.round(myStop.x / 16) * 16, feet: Math.round(myStop.feet / 4) * 4, seat: myStop.seat,
+      sitting: myStop.sitting, scoot: Math.round(myStop.scoot) } : null };   // where you are at the stop
   const json = JSON.stringify(state);
   if (json !== sentState) { sentState = json; window.Live.setMe(state); }
 }
@@ -2858,6 +2896,7 @@ function syncPeople() {
     }
     r.name = st.name;
     r.lookAt = st.lookAt ?? null;
+    r.stopAt = st.at ?? null;
     r.last = st.last ?? null;
     // Counted from your stop, like the rules count them. Only the stop (?stop):
     // the bus never comes, so whoever came later waits for a later bus, but
