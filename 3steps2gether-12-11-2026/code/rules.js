@@ -54,10 +54,9 @@
   const DOOR = 0;
 
   const NAMES = Object.keys(TEXT.en.names);   // "PIG", "PIGEON"…, in every language in texts.js
-  // You are the only blue one on the bus; everyone else is orange (the two
-  // colours that have a puppet; brown is gone).
+  // You are the only blue one on the bus; everyone else is brown or orange.
   const YOUR_COLOUR = "blue";
-  const COLOURS = ["orange"];
+  const COLOURS = ["brown", "orange"];
 
   const pick = (ride, list) => list[Math.floor(ride.rng() * list.length)];
   const between = (ride, lo, hi) => lo + ride.rng() * (hi - lo);
@@ -229,8 +228,8 @@
     return lines;
   }
 
-  // You walk one row towards the front (-1) or the back (+1). You sit down
-  // by clicking a free seat (sketch.js, busClick).
+  // You walk one row towards the front (-1) or the back (+1). Sitting down
+  // happens by itself, in tick(), after SIT_AFTER ms standing still.
   function move(ride, dir, t) {
     const me = you(ride);
     if (me.where !== "bus" || ride.over) return;
@@ -326,7 +325,11 @@
         next = () => getReady(ride, at);
       }
 
-      // You don't sit by yourself any more: you click a free seat (sketch.js, busClick).
+      const me = you(ride);
+      if (me.where === "bus" && me.lane === LANE.standing && seatHere(ride) !== null) {
+        const sitAt = me.stillSince + SIT_AFTER;
+        if (sitAt < at) { at = sitAt; next = () => { me.lane = seatHere(ride); }; }
+      }
       for (const r of onBus(ride)) {
         if (r.fake && r.nextActAt < at) {
           at = r.nextActAt;

@@ -26,7 +26,6 @@ const people = playhtml.people;
 window.Live = {
   people: [],                                         // everyone else: { pid, state }
   setMe: state => people.setMyPresence("rider", state),
-  me: () => people.me.pid,                            // your own id, as others see it
   send: payload => playhtml.dispatchPlayEvent({ type: ACT, eventPayload: { ...payload, pid: people.me.pid } }),
 };
 people.onChange("rider", everyone => {

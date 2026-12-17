@@ -58,10 +58,11 @@
   #full:active { transform: rotate(2deg) scale(0.94); }
   @media (pointer: coarse) { #full.show { display: block; } }
   /* On an iPhone, Safari can't go full screen: how to add it to the home screen. */
-  /* The bus pass (sketch.js draws its two faces): click it to turn it over. */
+  /* The bus pass in 3D (sketch.js draws its two faces): drag it to turn it. */
   #pass-stage { position: fixed; inset: 0; z-index: 1; perspective: 1400px; pointer-events: none; display: none; }
   #pass-stage.open { display: block; }
-  #pass3d { position: absolute; transform-style: preserve-3d; pointer-events: auto; cursor: pointer; }
+  #pass3d { position: absolute; transform-style: preserve-3d; pointer-events: auto; cursor: grab; touch-action: none; }
+  #pass3d.dragging { cursor: grabbing; }
   #pass3d .face { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   #pass3d .back { transform: rotateY(180deg); }
   #home-hint {
@@ -302,11 +303,11 @@
 <!-- 3stops 2gether, the p5.js bus, on its own: everything it needs is in this folder. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.11.1/p5.min.js"></script>
 <!-- Bump ?v= on every change, so phones don't keep an old copy. -->
-<script src="rules.js?v=19"></script>
+<script src="rules.js?v=17"></script>
 <script src="../resized-assets/positions.js?v=2"></script>
 <script src="dreamcore-assets.js?v=5"></script>
 <script src="dreamcore-filter.js?v=4"></script>
-<script src="sketch.js?v=260"></script>
-<script type="module" src="live.js?v=8"></script>
+<script src="sketch.js?v=209"></script>
+<script type="module" src="live.js?v=7"></script>
 </body>
 </html>
