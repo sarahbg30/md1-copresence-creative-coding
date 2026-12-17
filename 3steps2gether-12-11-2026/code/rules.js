@@ -229,8 +229,8 @@
     return lines;
   }
 
-  // You walk one row towards the front (-1) or the back (+1). Sitting down
-  // happens by itself, in tick(), after SIT_AFTER ms standing still.
+  // You walk one row towards the front (-1) or the back (+1). You sit down
+  // by clicking a free seat (sketch.js, busClick).
   function move(ride, dir, t) {
     const me = you(ride);
     if (me.where !== "bus" || ride.over) return;
@@ -326,11 +326,7 @@
         next = () => getReady(ride, at);
       }
 
-      const me = you(ride);
-      if (me.where === "bus" && me.lane === LANE.standing && seatHere(ride) !== null) {
-        const sitAt = me.stillSince + SIT_AFTER;
-        if (sitAt < at) { at = sitAt; next = () => { me.lane = seatHere(ride); }; }
-      }
+      // You don't sit by yourself any more: you click a free seat (sketch.js, busClick).
       for (const r of onBus(ride)) {
         if (r.fake && r.nextActAt < at) {
           at = r.nextActAt;

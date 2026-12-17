@@ -166,7 +166,7 @@ const RIDE = "bus-ride/", STOP = "bus-stop/", OTHER = "background-assets/";
 // at you, "0" to "11" a little towards that hour (0 up, 3 right, 6 down,
 // 9 left), "f0" to "f11" further (when the mouse is far: up at the birds).
 const PUPPET = "puppet/", HOURS = [...Array(12).keys()];
-const BODY_FRAMES = { Wave: 10, Stretch: 10, Sway: 8, SitSway: 8, SitDown: 3 };
+const BODY_FRAMES = { Sway: 8, SitSway: 8, SitDown: 3 };
 const PUPPET_DIRS = ["c", ...HOURS.map(String), ...HOURS.map(h => "f" + h)];   // resized-assets is sorted into folders
 const TO_LOAD = [
   ["window", RIDE + "Window.png"], ["interior", RIDE + "InteriorBus.png"], ["seats", RIDE + "FrontSeats.png"],
@@ -180,7 +180,7 @@ const TO_LOAD = [
   // head turned 25 ways (PUPPET_DIRS).
   // "Side": sitting in profile on the bus seats, facing the front of the bus.
   ...["Blue", "Orange"].flatMap(c => ["Stand", "Sit", "Side"].flatMap(p =>
-    PUPPET_DIRS.map(d => ["P" + c + p + d, PUPPET + c + p + "_" + d + ".png?v=6"]))),
+    PUPPET_DIRS.map(d => ["P" + c + p + d, PUPPET + c + p + "_" + d + ".png?v=9"]))),
   // and walking to the right, 8 steps (drawn flipped to walk left).
   ...["Blue", "Orange"].flatMap(c => [0, 1, 2, 3, 4, 5, 6, 7].map(i => ["P" + c + "Walk" + i, PUPPET + c + "Walk_" + i + ".png?v=1"])),
   // what the body does on its own (BODY_MOVES), and sitting down
@@ -365,9 +365,16 @@ function toBus(g, now) {
 // --- The clear window, and the view centred on it --------------------------------
 let shownWindow = -1;
 function centreView(now, instant) {
-  const i = me.where === "bus" ? windowOf(me.row) : 1;
+  const i = leaving?.door ? -1 : me.where === "bus" || leaving ? windowOf(me.row) : 1;
   if (i === shownWindow) return;
   shownWindow = i;
+  if (i < 0) {   // at the door: the view the stop will have once you're off, so nothing jumps
+    viewX.set(-(VIEW_W / 2 + (DROP.x - STOP_CX) * STOP_SCALE), now, instant);
+    holeL.set(WINDOWS[0], now, instant);
+    holeR.set(WINDOWS[1], now, instant);
+    fresh = null;
+    return;
+  }
   const right = (WINDOWS[i + 1] ?? WINDOWS[i] + 302) - 32;
   viewX.set((WINDOWS[i] + right) / 2 - VIEW_W / 2, now, instant);
   holeL.set(WINDOWS[i], now, instant);
@@ -837,16 +844,26 @@ function drawRoadTile(ctx, n, bottom, now) {
 }
 // Under the bus the road scrolls right. One loop moves two tiles (which
 // looks the same), then starts over.
+// It is the stop's road (drawStop): same size, same place on the screen, so
+// getting off the bus the road doesn't jump. Only here it moves.
 function drawRoad(now) {
-  const ctx = drawingContext;
-  const offset = moved(drive, ROAD) % (2 * W);
-  const bottom = (height - viewTop) / zoom - BUS_TOP;   // the screen's bottom, from the road's top
-  push();
-  toView();
-  for (let n = 0; n < 4; n++) {
-    ctx.save();
-    ctx.translate(VIEW_W / 2 - 3 * W + n * W + offset, BUS_TOP);
+  drawStopStrip(now, moved(drive, ROAD) / STOP_SCALE, (ctx, n) => {
+    const bottom = H + STOP_LIFT + ((height - viewTop) / zoom - VIEW_H) / STOP_SCALE - ROAD_DOWN;
     drawRoadTile(ctx, n, bottom, now);
+  });
+}
+// Tiles in the stop's units, ROAD_DOWN lower than on their canvas, across the
+// whole screen, slid right by `offset`; draw(ctx, n) paints tile n.
+function drawStopStrip(now, offset, draw) {
+  const ctx = drawingContext;
+  offset %= 2 * W;
+  const stopX = sx => STOP_CX + ((sx - viewLeft) / zoom - VIEW_W / 2) / STOP_SCALE - offset;
+  push();
+  toStop();
+  for (let n = Math.floor(stopX(0) / W) - 1; n * W < stopX(width); n++) {
+    ctx.save();
+    ctx.translate(n * W + offset, ROAD_DOWN);
+    draw(ctx, ((n % 2) + 2) % 2);
     ctx.restore();
   }
   pop();
@@ -865,12 +882,9 @@ function drawLandscapeStrip(ctx, now, dx) {
     ctx.restore();
   }
 }
+// Outside the bus it stands where it does at the stop, its foot on the stop's road.
 function drawLandscape(now) {
-  push();
-  toView();
-  drawingContext.translate(0, BUS_TOP);
-  drawLandscapeStrip(drawingContext, now, 0);
-  pop();
+  drawStopStrip(now, moved(drive, LANDSCAPE) / STOP_SCALE, ctx => paint(ctx, sprites.landscape, now));
 }
 
 // The birds.
@@ -1136,7 +1150,8 @@ function draw() {
   if (!ready) { drawLoading(); return; }
   if (portrait()) { drawTurn(); return; }
 
-  // The game moves on.
+  // The game moves on (with dev option 5, the bus never comes: holdBus).
+  holdBus();
   const t = clock();
   syncPeople();
   for (const line of R.tick(ride, t)) {
@@ -1154,6 +1169,7 @@ function draw() {
   }
   lastMillis = now;
   dropAtStop(now);
+  stepSeatGoal(now);
 
   stepBot(now);
   stepGaze(now);
@@ -1169,6 +1185,7 @@ function draw() {
   toView();
   drawBirds(drawingContext, now, "sky");
   pop();
+  drawStopOutside(now);
   drawShadow(now);
   drawBus(now);
   drawRibbon(now);
@@ -1347,7 +1364,7 @@ function stepWalk(now) {
 // Your head follows the mouse: straight at you when the mouse is close to
 // your face (PUPPET_STILL, in screen pixels), else one of the 8 directions
 // towards it. The others look around on their own, a new way every few seconds.
-const PUPPET_STILL = 45, PUPPET_FAR = 230, PUPPET_HEAD = { Stand: 100, Sit: 125, Side: 50 };   // the face, in pixels down the puppet picture
+const PUPPET_STILL = 45, PUPPET_FAR = 230, PUPPET_HEAD = { Stand: 100, Sit: 125, Side: 77 };   // the face, in pixels down the puppet picture
 const PUPPET_LOOKS = ["c", "c", "c", ...HOURS.map(String), "f0", "f2", "f10"];
 function puppetOf(r, pose) {
   const c = FILE[r.colour];
@@ -1367,12 +1384,12 @@ function stepLook(from, to) {
   if (d) return { ring: from.ring, hour: (from.hour + Math.sign(d) + 12) % 12 };
   return { ring: from.ring + Math.sign(to.ring - from.ring), hour: from.hour };
 }
-// Now and then the body moves too: a wave, a stretch, the weight from one foot
+// Now and then the body moves too (no arm moves): the weight from one foot
 // to the other (standing) or a sway (sitting): every GESTURE_EVERY ms, at their
 // own moment; you, only once the mouse has been still for IDLE_MS. The head
 // first comes back to the middle (GESTURE_LEAD), then the frames play.
-// Returns the frame to draw ("Wave3"…), or null.
-const BODY_MOVES = { Stand: [["Wave", 110, 1], ["Sway", 150, 2], ["Stretch", 130, 1]], Sit: [["SitSway", 170, 2]] };
+// Returns the frame to draw ("Sway3"…), or null.
+const BODY_MOVES = { Stand: [["Sway", 150, 2]], Sit: [["SitSway", 170, 2]] };
 const GESTURE_EVERY = 11000, GESTURE_LEAD = 250, IDLE_MS = 4000;
 let mouseStill = { x: 0, y: 0, since: 0 };
 function gestureAt(r, now, pose) {
@@ -1446,6 +1463,9 @@ function drawPuppet(ctx, now, c, pose, look, x, feet, tall, seed = 0) {
 // the bottom of the thighs on the drawing's bottom; the legs (FRONT_LEGS of
 // the profile drawing's height, lap to feet) are cut off, hidden by the seat.
 const FRONT_SCALE = 1.2, FRONT_LEGS = 0.3, FRONT_CUT = 6;
+// The seated puppet's picture has its tall hat on top: SIDE_SCALE makes it
+// taller so the body, face to feet, is as big as the profile drawing's.
+const SIDE_SCALE = 1.2;
 function paintRider(ctx, s, now, dx, dy, r, pose, front = false, step = null) {
   const c = puppetOf(r, pose);
   if (!c) { paint(ctx, s, now, dx, dy); return; }
@@ -1458,7 +1478,7 @@ function paintRider(ctx, s, now, dx, dy, r, pose, front = false, step = null) {
     ctx.restore();
     return;
   }
-  let tall = pose === "Side" ? sprites[c + "Sitting"].h : s.h, feet = s.y + dy + s.h;
+  let tall = pose === "Side" ? sprites[c + "Sitting"].h * SIDE_SCALE : s.h, feet = s.y + dy + s.h;
   if (front) {
     tall *= FRONT_SCALE;
     feet -= FRONT_CUT;
@@ -1551,6 +1571,28 @@ function followMouse(ctx, face) {
   if (far < PUPPET_STILL) { myLook = "c"; return; }
   const hour = hourToward(dx, dy);
   myLook = (far > PUPPET_FAR ? "f" : "") + hour;
+}
+
+// The end of the ride: the bus has stopped at the bus stop, so out of the
+// front of the bus you see it (its sidewalk and shelter, nobody on it). It
+// stands where it will be once you're off (DROP): the stop drawn as in
+// drawStop, slid so the bus's door is at DROP.door.
+function drawStopOutside(now) {
+  if (!ride.over) return;
+  const ctx = drawingContext;
+  const shift = -viewX.at(now) - (VIEW_W / 2 + (DROP.x - STOP_CX) * STOP_SCALE);
+  push();
+  toView();
+  translate(shift, 0);
+  translate(VIEW_W / 2, VIEW_H);
+  scale(STOP_SCALE);
+  translate(-STOP_CX, -H - STOP_LIFT);
+  paint(ctx, sprites.StopGround, now);
+  for (const [x, y, w] of SHELTER_FEET) drawBlob(ctx, x, y, w);
+  paint(ctx, sprites.StopShelter, now);
+  const board = boardPicture();
+  if (board) drawWiggly(ctx, DreamAssets.frame(board, now), BOARD.x - BOARD.w / 2, BOARD.y - BOARD.h / 2, BOARD.w, BOARD.h, now);
+  pop();
 }
 
 function drawStop(now, t) {
@@ -1944,6 +1986,7 @@ function drawBus(now) {
   const ctx = drawingContext;
   push();
   toBus(window, now);
+  busInv = ctx.getTransform().inverse();   // for clicks on the seats
 
   // Inside: the glass seen from inside, the clouds outside, the bus inside,
   // the riders behind and in front of the front seats.
@@ -1974,8 +2017,8 @@ function drawBus(now) {
     near: me.where === "bus" && Math.abs(r.row - me.row) <= NEAR_ROWS }));
   back.forEach(([s, dx, dy, r]) => paintRider(ctx, s, now, dx, dy, r, "Side"));
   standing.forEach(([s, dx, dy, r, step]) => paintRider(ctx, s, now, dx, dy, r, "Stand", false, step));
-  if (me.where === "bus" && me.lane === R.LANE.standing) {
-    meX.set(standX(me.row) - DRAWN_ON[me.colour].stand, now);
+  if ((me.where === "bus" || leaving) && me.lane === R.LANE.standing) {
+    meX.set(standX(me.row) - DRAWN_ON[me.colour].stand - (leaving?.door ? EXIT_PAST : 0), now);
     paintRider(ctx, sprites[FILE[me.colour] + "Standing"], now, meX.at(now), 0, me, "Stand", false, stepOf(meX, now));
     const s = sprites[FILE[me.colour] + "Standing"];
     near.push({ r: me, x: s.x + meX.at(now) + s.w / 2, y: s.y, near: true });
@@ -2434,7 +2477,7 @@ function drawButtons(now) {
     }
   }
   pop();
-  cursor(hovering ? HAND : ARROW);
+  cursor(hovering || (me.where === "bus" && !ride.over && busSeatAt(mouseX, mouseY)) ? HAND : ARROW);
 }
 
 const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
@@ -2443,7 +2486,7 @@ function pressAt(px, py) {
   if (!ready || portrait()) return;
   const [x, y] = [(px - viewLeft) / zoom, (py - viewTop) / zoom];
   const b = buttons.find(b => b.enabled && inside(b, x, y));
-  if (!b) { if (atStop()) stopClick(px, py); return; }
+  if (!b) { if (atStop()) stopClick(px, py); else busClick(px, py); return; }
   pressed = b.id;
   pressedAt = millis();
   b.do();
@@ -2461,13 +2504,36 @@ function doable(now) {
 // drawings and your language stay, so nothing loads again.
 // The ride is over: the bus stays stopped DROP_MS, then drops you at the
 // stop for the next one (playAgain, your pass left closed).
-const DROP_MS = 1000;
-let overAt = null;
+// If you were on the bus, first you stand up and walk, row by row, to the
+// front (EXIT_ROW), then EXIT_PAST further, to the door by the driver (the
+// one you come out of at the stop); DROP_MS after you get there, you're at the stop.
+const DROP_MS = 1000, EXIT_ROW = 0, EXIT_STEP = 600, EXIT_PAST = 150;
+let overAt = null, leaving = null;
 function dropAtStop(now) {
-  if (!ride.over) { overAt = null; return; }
-  if (overAt === null) overAt = now;
+  if (!ride.over) { overAt = null; leaving = null; return; }
+  if (overAt === null) {
+    overAt = now;
+    if (me.where === "gone") {           // the rules took everyone off the bus: you walk out
+      leaving = { next: now + (me.lane === R.LANE.standing ? 0 : EXIT_STEP) };
+      me.lane = R.LANE.standing;
+    }
+  }
+  if (leaving) {
+    if (me.row !== EXIT_ROW) {
+      if (now >= leaving.next) { me.row += Math.sign(EXIT_ROW - me.row); leaving.next = now + EXIT_STEP; meBobAt = now; }
+      overAt = now;
+      return;
+    }
+    if (!leaving.door) {
+      if (now - meX.start >= meX.dur) { leaving.door = true; meBobAt = now; }
+      overAt = now;
+      return;
+    }
+    if (now - meX.start < meX.dur) { overAt = now; return; }
+  }
   if (now - overAt < DROP_MS) return;
   overAt = null;
+  leaving = null;
   playAgain(false);
   // The drop-off (drawn by drawDropOff): the bus stands in front of the stop,
   // you get off at its door, behind it, and walk onto the sidewalk; then it
@@ -2481,8 +2547,12 @@ function dropAtStop(now) {
 // walk to `to`. Times in ms from the start.
 // Its scale undoes STOP_SCALE, so on screen it is exactly as big as the bus
 // you just rode in; its bottom on the bottom of the view, like in the bus.
-const DROP = { x: STOP_CX - W / STOP_SCALE / 2, bottom: H + STOP_LIFT, scale: 1 / STOP_SCALE, door: 1010, doorFeet: 560, to: [1300, 578],
-  out: 500, leave: 2100, gone: 4800, away: 3400 };
+// The door is the front one, by the driver (bus x DROP_DOOR): the bus stops
+// with it at `door`, at the right end of the shelter, its back off the
+// screen to the right; you walk left onto the sidewalk.
+const DROP_DOOR = 300;
+const DROP = { x: 1700 - DROP_DOOR / STOP_SCALE, bottom: H + STOP_LIFT, scale: 1 / STOP_SCALE, door: 1700, doorFeet: 560, to: [1450, 578],
+  out: 500, leave: 2100, gone: 5400, away: 5200 };
 let dropOff = null;
 const dropping = () => !!dropOff;
 function drawDropOff(ctx, now) {
@@ -2531,9 +2601,49 @@ function pressAction() {
   if (lines.length) window.Live?.send({ lines: lines.map(l => ({ text: l.text, texts: l.texts, kind: l.kind, row: l.row })) });
 }
 
+// In the bus you sit only when you click a free seat: you walk there, row by
+// row (EXIT_STEP ms a row), and sit. A click on your own seat gets you up.
+// A seat is clicked near its x (SEAT_X, SEAT_REACH either side), between
+// SEAT_TOP and SEAT_BOTTOM; above SEAT_SPLIT the back seat of the row
+// (window), below it the front one (aisle), or the other one if it's taken.
+const SEAT_REACH = 58, SEAT_TOP = 130, SEAT_BOTTOM = 470, SEAT_SPLIT = 290;
+let busInv = null, seatGoal = null;
+function busSeatAt(px, py) {
+  if (!busInv) return null;
+  const d = pixelDensity(), p = busInv.transformPoint(new DOMPoint(px * d, py * d));
+  if (p.y < SEAT_TOP || p.y > SEAT_BOTTOM) return null;
+  let row = -1, best = SEAT_REACH;
+  SEAT_X[R.LANE.window].forEach((sx, i) => { const dx = Math.abs(p.x - sx); if (dx < best) { best = dx; row = i; } });
+  if (row < 0) return null;
+  if (me.row === row && me.lane !== R.LANE.standing) return { row, lane: me.lane, mine: true };
+  const want = p.y < SEAT_SPLIT ? R.LANE.window : R.LANE.aisle;
+  const lane = [want, want === R.LANE.window ? R.LANE.aisle : R.LANE.window].find(l => !R.seatTaken(ride, row, l));
+  return lane === undefined ? null : { row, lane };
+}
+function busClick(px, py) {
+  if (me.where !== "bus" || ride.over) return;
+  const s = busSeatAt(px, py);
+  if (!s) return;
+  me.lane = R.LANE.standing;
+  me.stillSince = clock();
+  seatGoal = s.mine ? null : { row: s.row, lane: s.lane, next: millis() };
+}
+function stepSeatGoal(now) {
+  if (!seatGoal) return;
+  if (me.where !== "bus" || ride.over) { seatGoal = null; return; }
+  if (me.row !== seatGoal.row) {
+    if (now >= seatGoal.next) { me.row += Math.sign(seatGoal.row - me.row); seatGoal.next = now + EXIT_STEP; meBobAt = now; }
+    return;
+  }
+  if (now - meX.start < meX.dur) return;       // still taking the last step
+  if (!R.seatTaken(ride, me.row, seatGoal.lane)) me.lane = seatGoal.lane;
+  seatGoal = null;
+}
+
 // Walk one row: arrow keys on a computer, the ‹ › buttons on a phone.
 function walk(dir) {
   if (!ready || me.where !== "bus") return;
+  seatGoal = null;
   R.move(ride, dir, clock());
   meBobAt = millis();
 }
@@ -2621,14 +2731,30 @@ function stepBot(now) {
   }
 }
 
+// Dev option 5: only the bus stop. While it's on, the ride's clock is held
+// back so the next bus stays HOLD_AHEAD ms away: it never comes.
+const HOLD_AHEAD = 60000;
+let stopOnly = false, stopOnlyButton = null;
+function holdBus() {
+  if (!stopOnly || !atStop()) return;
+  const short = HOLD_AHEAD - (ride.nextStopAt - clock());
+  if (short > 0) t0 += short / SPEED;
+}
+function toggleStopOnly() {
+  stopOnly = !stopOnly;
+  if (stopOnly && !atStop()) playAgain(false);
+  if (stopOnlyButton) stopOnlyButton.style.background = stopOnly ? "#ffd84d" : "";
+}
+
 function devPanel() {
   const box = devBox = document.createElement("div");
   box.style.cssText = "position:fixed;top:6px;left:6px;z-index:99;display:none;gap:4px;font:11px sans-serif;opacity:.75";
-  for (const [label, where] of [["1 Arrêt", "stop"], ["2 Bus", "bus"], ["3 Fin", "end"], ["4 Bot", "bot"]]) {
+  for (const [label, where] of [["1 Arrêt", "stop"], ["2 Bus", "bus"], ["3 Fin", "end"], ["4 Bot", "bot"], ["5 Arrêt seul", "stopOnly"]]) {
     const b = document.createElement("button");
     b.textContent = label;
     b.style.cssText = "padding:2px 6px;cursor:pointer";
-    b.onclick = e => { e.stopPropagation(); where === "bot" ? addBot() : devJump(where); b.blur(); };
+    b.onclick = e => { e.stopPropagation(); where === "bot" ? addBot() : where === "stopOnly" ? toggleStopOnly() : devJump(where); b.blur(); };
+    if (where === "stopOnly") stopOnlyButton = b;
     box.appendChild(b);
   }
   document.body.appendChild(box);
@@ -2645,6 +2771,7 @@ function keyPressed() {
   if (key === " ") { devBox.style.display = devOpen() ? "none" : "flex"; return false; }
   if (devOpen() && (k === "1" || k === "2" || k === "3")) { devJump({ 1: "stop", 2: "bus", 3: "end" }[k]); return false; }
   if (devOpen() && k === "4") { addBot(); return false; }
+  if (devOpen() && k === "5") { toggleStopOnly(); return false; }
   const b = buttons.find(b => b.id === (k === "p" ? "pass" : k === "l" ? "checklist" : null));
   if (b) { pressed = b.id; pressedAt = millis(); b.do(); return false; }
 }
