@@ -1582,7 +1582,11 @@ function drawStop(now, t) {
     ctx.restore();
     people.push({ r, x: at.x, y: at.feet - s.h * STAND_SCALE });
   };
-  standing.filter(p => p.at.feet < 570).forEach(stand);       // the back row, beside the bench
+  // The back row stands beside the bench, behind it. But someone standing in
+  // front of a seated person (their feet are lower) is drawn in front of them.
+  const overSomeone = p => bench.some((r, j) => r && Math.abs(p.at.x - (seatX(j) + (r === me ? myStop.scoot : 0))) < 110);
+  const behind = p => p.at.feet < 570 && !overSomeone(p);
+  standing.filter(behind).forEach(stand);       // the back row, beside the bench
   // The free seat under the mouse, where you'd sit.
   const hover = atStop() ? seatAt(mouseX, mouseY) : -1;
   if (hover >= 0 && !bench[hover]) {
@@ -1611,7 +1615,7 @@ function drawStop(now, t) {
     } else paint(ctx, s, now, BENCH[j] - s.x);
     people.push({ r, x: BENCH[j] + s.w / 2, y: s.y });
   });
-  standing.filter(p => p.at.feet >= 570).forEach(stand);      // the front row, in front of everyone
+  standing.filter(p => !behind(p)).forEach(stand);      // the front row, in front of everyone
   // Strangers at the stop: no names yet, everyone is only a question mark,
   // except you once you've read your name on your pass.
   people.forEach(p => { p.near = true; p.label = p.r === me && passSeen ? null : "?"; });
@@ -1662,8 +1666,8 @@ function boardPicture() {
 // --- The bus card ----------------------------------------------------------------
 // Your bus card, opened with its button: it shows in the middle of the
 // screen, with the little birds around its edge flapping (3 drawings,
-// card-bird-anim in naked assets). It is a card in 3D (#pass3d in
-// index.html, with a front and a back): drag it to turn it around.
+// card-bird-anim in naked assets). It is flat: only its front
+// (#pass3d in index.html).
 // card-small.png and card-birds-*.png are cut from the 6307 x 1462 drawings,
 // all to the same box, so they sit on top of each other.
 const CARD_FADE = 250, CARD_BIRD_FPS = 4;
@@ -1752,7 +1756,6 @@ function openPass(open) {
   passOpen = open;
   passOpenedAt = millis();
   if (open) passSeen = true;
-  turnX = turnY = 0;   // it opens the right way up
 }
 function passButton() {
   const h = checklistSize() * ICON_BUTTON;
@@ -1765,24 +1768,10 @@ function drawPassIcon(b, now) {
   if (cardPic.frames.length) drawingContext.drawImage(DreamAssets.frame(cardPic, now), -w / 2, -h / 2, w, h);
 }
 
-// The card in 3D: two faces (canvases of the 1200 x 787 card) on a page
-// element the browser turns in perspective. Dragging it turns it: sideways
-// all the way round, up and down a little.
+// The card: flat, only its front (a canvas of the 1200 x 787 card) on a page
+// element over the game. No turning, no back.
 const passStage = document.getElementById("pass-stage"), pass3d = document.getElementById("pass3d");
-const [passFront, passBack] = pass3d.querySelectorAll("canvas");
-const TURN = { perDrag: 0.5, maxTilt: 50 };   // degrees per pixel dragged; how far it tilts up or down
-let turnX = 0, turnY = 0, dragFrom = null;
-pass3d.addEventListener("pointerdown", e => {
-  dragFrom = { x: e.clientX, y: e.clientY, turnX, turnY };
-  pass3d.setPointerCapture(e.pointerId);
-  pass3d.classList.add("dragging");
-});
-pass3d.addEventListener("pointermove", e => {
-  if (!dragFrom) return;
-  turnY = dragFrom.turnY + (e.clientX - dragFrom.x) * TURN.perDrag;
-  turnX = constrain(dragFrom.turnX - (e.clientY - dragFrom.y) * TURN.perDrag, -TURN.maxTilt, TURN.maxTilt);
-});
-for (const type of ["pointerup", "pointercancel"]) pass3d.addEventListener(type, () => { dragFrom = null; pass3d.classList.remove("dragging"); });
+const [passFront] = pass3d.querySelectorAll("canvas");
 for (const type of ["touchstart", "mousedown"]) pass3d.addEventListener(type, e => e.stopPropagation());   // not a press in the game
 
 // The front: the card, what's written on it, the birds around it.
@@ -1792,46 +1781,6 @@ function drawPassFront(now) {
   g.drawImage(DreamAssets.frame(cardPic, now), 0, 0);
   const writing = passTextPicture();
   if (writing) g.drawImage(DreamAssets.frame(writing, now), 0, 0);
-  drawPassBirds(g, now);
-}
-// The back: the same card turned over (its outline mirrored), and where the
-// photo was, the card's own yellow paper (a plain patch of the front,
-// PAPER_PATCH, stretched over it), "Write your own journey" (texts.js
-// backLine) in the middle, and the birds around it.
-const PASS_BACK_PAPER = [110, 130, 980, 540, 40];   // x, y, w, h, corner of the plain paper
-const PAPER_PATCH = [640, 480, 380, 160];           // x, y, w, h: plain yellow on the front
-let passBackText = null;
-function passBackTextPicture() {
-  if (passBackText?.key === lang()) return passBackText;
-  if (!document.fonts.check(`bold 60px "${FONT}"`)) return null;
-  const c = document.createElement("canvas");
-  c.width = 1200; c.height = 787;
-  const g = c.getContext("2d", { willReadFrequently: true });
-  g.fillStyle = PASS_INK;
-  g.textAlign = "center";
-  let px = 100;
-  const line = texts().backLine;
-  do g.font = `bold ${px}px "${FONT}"`; while (g.measureText(line).width > 900 && --px > 40);
-  g.fillText(line, 600, 420);
-  return passBackText = { key: lang(), ...DreamAssets.filterCanvas(c, 1, true) };
-}
-function drawPassBack(now) {
-  const g = passBack.getContext("2d");
-  g.clearRect(0, 0, 1200, 787);
-  g.save();
-  g.translate(1200, 0);
-  g.scale(-1, 1);
-  g.drawImage(DreamAssets.frame(cardPic, now), 0, 0);
-  g.restore();
-  const [px, py, pw, ph, corner] = PASS_BACK_PAPER;
-  g.save();
-  g.beginPath();
-  g.roundRect(px, py, pw, ph, corner);
-  g.clip();
-  g.drawImage(DreamAssets.frame(cardPic, now), ...PAPER_PATCH, px, py, pw, ph);
-  g.restore();
-  const title = passBackTextPicture();
-  if (title) g.drawImage(DreamAssets.frame(title, now), 0, 0);
   drawPassBirds(g, now);
 }
 function drawPassBirds(g, now) {
@@ -1848,11 +1797,10 @@ function drawCard(ctx, now) {
   const a = easeInOut(Math.min(1, shown / CARD_FADE));
   const w = Math.min(width * 0.62, height * 0.75 * cardPic.w / cardPic.h), h = w * cardPic.h / cardPic.w;
   const x = (width - w) / 2, y = (height - h) / 2 + 20 * (1 - a);   // comes up a little
-  blurBehindCard(ctx, a);
+  // no blur: the game stays clear behind the card
   Object.assign(pass3d.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, opacity: a,
-    transform: `rotateX(${turnX}deg) rotateY(${turnY}deg)` });
+  });
   drawPassFront(now);
-  drawPassBack(now);
 }
 
 // --- While loading, and "turn your phone" ----------------------------------------
@@ -2468,12 +2416,51 @@ function skipWait() {
   const ahead = ride.nextStopAt - clock() - SKIP_TO;
   if (ahead > 0 && Number.isFinite(ahead)) t0 -= ahead / SPEED;
 }
+// Dev tool: space opens and closes it (little buttons top left). It jumps to
+// the bus stop, inside the bus, or the end of the ride (or keys 1 2 3 while
+// it's open). The ride's clock jumps ahead; only your window moves.
+let devBox = null;
+const devOpen = () => devBox?.style.display === "flex";
+function passStop() {                    // the clock jumps just past the next stop
+  if (!Number.isFinite(ride.nextStopAt)) return false;
+  t0 -= (ride.nextStopAt - clock() + 50) / SPEED;
+  for (const line of R.tick(ride, clock())) write(line);
+  return true;
+}
+function devJump(where) {
+  if (!ready) return;
+  if (where === "stop") { playAgain(false); return; }
+  if (where === "bus") {
+    if (me.where !== "queue" || ride.over) playAgain(false);
+    for (let i = 0; i < 10 && me.where !== "bus"; i++) if (!passStop()) break;
+    return;
+  }
+  if (where === "end") {
+    for (let i = 0; i < 20 && !ride.over; i++) if (!passStop()) break;
+  }
+}
+function devPanel() {
+  const box = devBox = document.createElement("div");
+  box.style.cssText = "position:fixed;top:6px;left:6px;z-index:99;display:none;gap:4px;font:11px sans-serif;opacity:.75";
+  for (const [label, where] of [["1 Arrêt", "stop"], ["2 Bus", "bus"], ["3 Fin", "end"]]) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.style.cssText = "padding:2px 6px;cursor:pointer";
+    b.onclick = e => { e.stopPropagation(); devJump(where); b.blur(); };
+    box.appendChild(b);
+  }
+  document.body.appendChild(box);
+}
+window.addEventListener("load", devPanel);
+
 function keyPressed() {
   if (keyCode === LEFT_ARROW) { walk(-1); return false; }
   if (keyCode === RIGHT_ARROW) { walk(+1); return false; }
   if (!ready || !window.LANG) return;
   const k = key.toLowerCase();
   if (k === "s" && ON_MY_COMPUTER) { skipWait(); return false; }
+  if (key === " ") { devBox.style.display = devOpen() ? "none" : "flex"; return false; }
+  if (devOpen() && (k === "1" || k === "2" || k === "3")) { devJump({ 1: "stop", 2: "bus", 3: "end" }[k]); return false; }
   const b = buttons.find(b => b.id === (k === "p" ? "pass" : k === "l" ? "checklist" : null));
   if (b) { pressed = b.id; pressedAt = millis(); b.do(); return false; }
 }
