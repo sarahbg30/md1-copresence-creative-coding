@@ -2733,8 +2733,9 @@ function stepBot(now) {
 
 // Dev option 5: only the bus stop. While it's on, the ride's clock is held
 // back so the next bus stays HOLD_AHEAD ms away: it never comes.
+// ?stop in the address turns it on from the start (to let people try the stop).
 const HOLD_AHEAD = 60000;
-let stopOnly = false, stopOnlyButton = null;
+let stopOnly = query.has("stop"), stopOnlyButton = null;
 function holdBus() {
   if (!stopOnly || !atStop()) return;
   const short = HOLD_AHEAD - (ride.nextStopAt - clock());
@@ -2754,7 +2755,7 @@ function devPanel() {
     b.textContent = label;
     b.style.cssText = "padding:2px 6px;cursor:pointer";
     b.onclick = e => { e.stopPropagation(); where === "bot" ? addBot() : where === "stopOnly" ? toggleStopOnly() : devJump(where); b.blur(); };
-    if (where === "stopOnly") stopOnlyButton = b;
+    if (where === "stopOnly") { stopOnlyButton = b; if (stopOnly) b.style.background = "#ffd84d"; }
     box.appendChild(b);
   }
   document.body.appendChild(box);
