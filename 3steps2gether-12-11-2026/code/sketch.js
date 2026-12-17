@@ -1993,7 +1993,10 @@ function drawBus(now) {
   paint(ctx, sprites.window, now);
   ctx.save();
   ctx.beginPath();
-  ctx.rect(180, 0, 2500 - 180, H);
+  // From the glass's left edge: further left, at the front, the bus's
+  // body is narrower and the hills would show outside it, in a square.
+  const glass = sprites.window.x;
+  ctx.rect(glass, 0, 2500 - glass, H);
   ctx.clip();
   const offset = moved(drive, WINDOW_CLOUDS) % W;
   for (let n = 0; n < 3; n++) {
