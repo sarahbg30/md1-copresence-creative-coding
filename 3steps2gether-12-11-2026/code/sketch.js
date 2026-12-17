@@ -1269,6 +1269,22 @@ const WALK_STEP = 26, WALK_SPEED = 330, WALK_X = [720, 1960], WALK_FEET = [548, 
 // a spot that would be too close is moved to the nearest side.
 const POSTS = [863, 1815], POST_CLEAR = 85;
 const offPosts = x => { for (const p of POSTS) if (Math.abs(x - p) < POST_CLEAR) return x < p ? p - POST_CLEAR : p + POST_CLEAR; return x; };
+// Only as far as the screen shows (WALK_MARGIN in from its edges, so all of you
+// stays in view), and never onto a post: then on the side of it you can reach.
+const WALK_MARGIN = 80;
+function walkBounds() {
+  const sx = p => STOP_CX + ((p - viewLeft) / zoom - VIEW_W / 2) / STOP_SCALE;
+  return [Math.max(WALK_X[0], sx(0) + WALK_MARGIN), Math.min(WALK_X[1], sx(width) - WALK_MARGIN)];
+}
+function fitX(x) {
+  const [lo, hi] = walkBounds();
+  x = constrain(x, lo, hi);
+  for (const p of POSTS) if (Math.abs(x - p) < POST_CLEAR) {
+    const a = p - POST_CLEAR, b = p + POST_CLEAR;
+    x = a >= lo && (x < p || b > hi) ? a : b;
+  }
+  return x;
+}
 const myStop = { ride: null, x: 1300, feet: 578, tx: 1300, tfeet: 578, seat: null, sitting: false, last: 0, walked: 0, sat: -1e9, rose: -1e9, scoot: 0, scooted: 0 };
 // Seated, the arrow keys slide you slowly along the bench (SCOOT_SPEED stop
 // units a second), towards someone or away, never closer than SCOOT_GAP to the
@@ -1320,7 +1336,7 @@ function stopClick(px, py) {
   if (j >= 0) { myStop.seat = j; myStop.tx = seatX(j); myStop.tfeet = SEAT_FRONT; return; }
   const [x, y] = stopPoint(px, py);
   myStop.seat = null;
-  myStop.tx = offPosts(constrain(x, ...WALK_X));
+  myStop.tx = fitX(x);
   myStop.tfeet = constrain(y, ...WALK_FEET);
 }
 function stepWalk(now) {
@@ -1342,9 +1358,11 @@ function stepWalk(now) {
     myStop.seat = null;
     // Walking into a post takes you past it, never onto it.
     const tx = constrain(myStop.x + ax * 40, ...WALK_X), p = POSTS.find(p => Math.abs(tx - p) < POST_CLEAR);
-    myStop.tx = p === undefined ? tx : ax > 0 ? (myStop.x < p ? p + POST_CLEAR : tx) : ax < 0 ? (myStop.x > p ? p - POST_CLEAR : tx) : offPosts(tx);
+    myStop.tx = fitX(p === undefined ? tx : ax > 0 ? (myStop.x < p ? p + POST_CLEAR : tx) : ax < 0 ? (myStop.x > p ? p - POST_CLEAR : tx) : offPosts(tx));
     myStop.tfeet = constrain(myStop.feet + ay * 12, ...WALK_FEET);
   }
+  // The window got narrower: back into view.
+  if (atStop() && !dropping() && myStop.seat === null) myStop.tx = fitX(myStop.tx);
   const dx =myStop.tx - myStop.x, dy = myStop.tfeet - myStop.feet, d = Math.hypot(dx, dy), step = WALK_SPEED * dt;
   if (d <= step) {
     myStop.x = myStop.tx; myStop.feet = myStop.tfeet;
