@@ -8,7 +8,8 @@ You wait at the bus stop with your bus pass. When the bus comes, you get on with
 
 | Version | Play |
 |---|---|
-| **12-11-2026** (latest, puppet test) | **[sarahbg30.github.io/…/3steps2gether-12-11-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-11-2026/code/)** |
+| **12-17-2026** (latest) | **[sarahbg30.github.io/…/3steps2gether-12-17-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/?stop)** |
+| **12-11-2026** (puppet test) | **[sarahbg30.github.io/…/3steps2gether-12-11-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-11-2026/code/)** |
 | **12-03-2026** | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
 | **11-27-2026** (first) | **[sarahbg30.github.io/…/3steps2gether-11-27-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-11-27-2026/code/)** |
 
@@ -19,6 +20,21 @@ Each version has its own bus: people on one don't meet people on the other.
 Made for the course *Creative Coding & Future Web* (Master Media Design, HEAD–Genève, MD1 2026–27). The brief was ambient co-presence on the web: being on the same site at the same time and noticing each other, without the usual chats, clicks and likes.
 
 A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3stops 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your small actions can meet theirs.
+
+## How to play (12-17)
+
+This version builds on the puppets of 12-11 and lets you move around everywhere.
+
+1. **At the bus stop**, click the sidewalk or use the **arrow keys** to walk (up and down move you nearer or further). You can't walk off the screen or into the bus stop's posts. Hover a free seat on the bench and click it to sit down.
+2. **The others** are shown where they really are: standing where they stopped, or on the seat they chose, walking when they move.
+3. **In the bus**, the arrow keys walk you along the aisle, and you click a free seat to sit down.
+4. **At your last stop**, you walk to the front and get off by the door next to the driver, onto the sidewalk.
+
+**Only the bus stop.** Add `?stop` to the address ([this link](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/?stop)) and the bus never comes: you stay at the stop with everyone else who opened the same link. It is the link to give testers.
+
+**Dev panel.** Without `?stop`, the **space bar** shows a small panel: **1** the stop, **2** the bus, **3** the end, **4** adds a bot, **5** turns "only the bus stop" on and off.
+
+After a new version is pushed, GitHub keeps the old one for about ten minutes: reload with **Cmd+Shift+R** to get it. A page that meets riders on a newer version reloads itself.
 
 ## How to play (12-11)
 
@@ -59,6 +75,7 @@ The shared clock only runs at normal speed: with `?speed=40` you ride alone.
 ## Folders
 
 ```
+3steps2gether-12-17-2026/   the latest: walking in the bus and at the stop, ?stop, riders seen where they are
 3steps2gether-12-11-2026/   the puppet test (Blender characters, walking at the stop, looking around)
 3steps2gether-12-03-2026/   the checklist, the 3D pass
 3steps2gether-11-27-2026/   the first version (one action per rider)
@@ -88,7 +105,7 @@ The filter reads the drawings' pixels, so the page has to be opened through a sm
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000/3steps2gether-12-03-2026/code/
+Then open http://localhost:8000/3steps2gether-12-17-2026/code/
 
 ### How the code is written
 
