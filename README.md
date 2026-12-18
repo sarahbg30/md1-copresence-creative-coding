@@ -8,7 +8,7 @@ You wait at the bus stop with your bus pass. When the bus comes, you get on with
 
 | Version | Play |
 |---|---|
-| **12-24-2026** (latest, work in progress: the mini bus) | **[sarahbg30.github.io/…/3steps2gether-12-24-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/?stop)** |
+| **12-24-2026** (latest: the mini bus, the bird that lands) | **[sarahbg30.github.io/…/3steps2gether-12-24-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/?stop)** |
 | **12-17-2026** | **[sarahbg30.github.io/…/3steps2gether-12-17-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/?stop)** |
 | **12-11-2026** (puppet test) | **[sarahbg30.github.io/…/3steps2gether-12-11-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-11-2026/code/)** |
 | **12-03-2026** | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
@@ -24,14 +24,15 @@ A bus is a place where we do exactly that. We share a small space with strangers
 
 ## How to play (12-24)
 
-The version we work on now (a mini bus with three windows is coming). It starts from 12-17, plus:
+The version we work on now. It starts from 12-17, plus:
 
+- **The beginning.** The yellow bird of the loading screen keeps flying straight into the game: the camera comes down with it from the sky, and it lands on the left of the shelter's roof. You stand a little to the left, and while it is there you can't walk, only look.
+- **The demo bird is your alone time.** It sits on the roof and waits for you to look at it. Put your mouse on it: a "!", it flies off, and you walk in to the stop. Only then do you see the other players, and they see you. Dev panel **6** turns the demo off (and on again); the browser remembers it.
 - **WASD** walk like the arrow keys (ZQSD on a French keyboard: the keys are read by where they are).
-- Put the mouse on a **bird** or a **cloud**: your head turns to it and follows it.
-- The other players see where your head is turned.
-- The heads tip much further up and down.
-- **The demo bird:** the first time, you start a little left of the shelter. A bird lands on the roof and hops to stay above you, trying to catch your eye. Put your mouse on it: a "!" and it flies off, then you walk in to the stop. Only you see your bird. Dev panel **6** turns the demo off (and on again); the browser remembers it.
-- Click the **"Waiting for the bus"** board: your bus pass opens. Its back now says "The bus will come when it will come".
+- Put the mouse on a **bird** or a **cloud**: your head turns to it and follows it. The other players see where your head is turned, and the heads tip much further up and down.
+- **The mini bus.** The bus is cut down to three windows and two wheels, and the whole of it fits on the screen.
+- **Your bus pass.** There is no pass button any more: click the **"Waiting for the bus"** board (or press **P**). Its back says "The bus will come when it will come". Any key, or a click outside the pass, puts it away.
+- **The sky** is a light blue, #8FD8FF, and goes through the dreamcore filter like the drawings. Dev panel **7** tries other blues, **8** comes back to this one.
 - On your own computer (localhost), **N** skips the waiting.
 
 ## How to play (12-17)
@@ -45,7 +46,7 @@ This version builds on the puppets of 12-11 and lets you move around everywhere.
 
 **Only the bus stop.** Add `?stop` to the address ([this link](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/?stop)) and the bus never comes: you stay at the stop with everyone else who opened the same link. It is the link to give testers.
 
-**Dev panel.** Without `?stop`, the **space bar** shows a small panel: **1** the stop, **2** the bus, **3** the end, **4** adds a bot, **5** turns "only the bus stop" on and off.
+**Dev panel.** Without `?stop`, the **space bar** shows a small panel: **1** the stop, **2** the bus, **3** the end, **4** adds a bot, **5** turns "only the bus stop" on and off. In 12-24 it also has **6** the demo on or off, **7** another blue for the sky, **8** the sky's own blue.
 
 After a new version is pushed, GitHub keeps the old one for about ten minutes: reload with **Cmd+Shift+R** to get it. A page that meets riders on a newer version reloads itself.
 
@@ -88,7 +89,7 @@ The shared clock only runs at normal speed: with `?speed=40` you ride alone.
 ## Folders
 
 ```
-3steps2gether-12-24-2026/   the latest, work in progress: the mini bus
+3steps2gether-12-24-2026/   the latest: the mini bus, the bird that lands, the demo
 3steps2gether-12-17-2026/   walking in the bus and at the stop, ?stop, riders seen where they are
 3steps2gether-12-11-2026/   the puppet test (Blender characters, walking at the stop, looking around)
 3steps2gether-12-03-2026/   the checklist, the 3D pass

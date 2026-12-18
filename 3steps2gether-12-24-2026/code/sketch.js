@@ -65,17 +65,30 @@ const WINDOW_BOTTOM = 432;
 // meets the front's. BUS_MID: the middle of the short bus.
 const BUS_CUT = { at: 1212, back: 2461, bottom: 478, stretch: (478 - 27) / (483 - 47) }, BUS_SHIFT = BUS_CUT.back - BUS_CUT.at, BUS_MID = 712;
 // Draws the bus (`draw`, on the full drawing's units) cut short: twice, each piece clipped.
+// Everything is drawn twice, once per piece; `busCut` says which piece is being
+// drawn and where the cut is on the screen, so a face is only noted in the
+// piece where it shows (cutHides).
+let busCut = null;
 function cutBus(ctx, draw) {
+  const x = ctx.getTransform().transformPoint(new DOMPoint(BUS_CUT.at, 0)).x;
   ctx.save();
   ctx.beginPath(); ctx.rect(-2 * W, -2 * H, 2 * W + BUS_CUT.at, 5 * H); ctx.clip();
+  busCut = { back: false, x };
   draw();
   ctx.restore();
   ctx.save();
   ctx.beginPath(); ctx.rect(BUS_CUT.at, -2 * H, W, 5 * H); ctx.clip();
   ctx.translate(-BUS_SHIFT, BUS_CUT.bottom * (1 - BUS_CUT.stretch));
   ctx.scale(1, BUS_CUT.stretch);
+  busCut = { back: true, x };
   draw();
   ctx.restore();
+  busCut = null;
+}
+function cutHides(ctx, face) {
+  if (!busCut) return false;
+  const x = ctx.getTransform().transformPoint(new DOMPoint(face.x, face.y)).x;
+  return busCut.back ? x < busCut.x : x >= busCut.x;
 }        // below this the bus's body hides what's outside
 const SEAT_X = {
   [R.LANE.window]: [409, 528, 685, 804, 997, 1134, 1327, 1438, 1634, 1765, 1951, 2057, 2256, 2383],
@@ -1606,7 +1619,7 @@ function paintRider(ctx, s, now, dx, dy, r, pose, front = false, step = null) {
     ctx.translate(s.x + dx + s.w / 2, s.y + dy + s.h);
     if (step.left) ctx.scale(-1, 1);
     const face = drawPuppet(ctx, now, c, "Stand", "Walk" + step.frame, 0, 0, s.h, seedOf(r));
-    noteFace(ctx, r, face, now);
+    if (!cutHides(ctx, face)) noteFace(ctx, r, face, now);
     ctx.restore();
     return;
   }
@@ -1622,6 +1635,7 @@ function paintRider(ctx, s, now, dx, dy, r, pose, front = false, step = null) {
   }
   const face = drawPuppet(ctx, now, c, pose, poseOf(r, now, pose), s.x + dx + s.w / 2, feet, tall, seedOf(r));
   if (front) ctx.restore();
+  if (cutHides(ctx, face)) return;   // the other piece of the short bus shows them
   noteFace(ctx, r, face, now);
   if (r === me) followMouse(ctx, face);
 }
