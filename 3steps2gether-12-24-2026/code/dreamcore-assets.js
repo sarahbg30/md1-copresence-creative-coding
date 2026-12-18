@@ -11,9 +11,10 @@
 
 const DreamAssets = (() => {
   // Grain and colours made softer than in the tool (grain 46, 24 colours), so
-  // the drawings look a little less pixelated.
+  // the drawings look less pixelated: finer grain, more colours (no steps in
+  // the shading) and soft edges.
   const S = { glow: 17, glowSize: 36, fade: 12, contrast: 31, brightness: 1, saturation: 19, tint: 42,
-    grain: 28, shadow: "#ffffff", highlight: "#a67fb5", colors: 40 };
+    grain: 14, shadow: "#ffffff", highlight: "#a67fb5", colors: 64 };
   const FRAMES = 3, DELAY = 220;
   // The tool sizes the glow from the picture's average side: the drawings were
   // filtered on their whole 2544 x 590 canvas.
@@ -53,8 +54,10 @@ const DreamAssets = (() => {
 
   // reduceColors() from the tool: the nearest of the palette, crisp edges.
   function reduce(d, pal, soft) {
-    const lut = new Uint8Array(32768);
-    for (let k = 0; k < 32768; k++) {
+    // The nearest colour is worked out only for the colours the drawing has
+    // (255: not yet), not for all 32768: much quicker with a big palette.
+    const lut = new Uint8Array(32768).fill(255);
+    const nearest = k => {
       const r = (k >> 10) * 8 + 4, g = (k >> 5 & 31) * 8 + 4, b = (k & 31) * 8 + 4;
       let best = 0, bd = Infinity;
       for (let p = 0; p < pal.length; p++) {
@@ -62,10 +65,11 @@ const DreamAssets = (() => {
         const dd = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
         if (dd < bd) { bd = dd; best = p; }
       }
-      lut[k] = best;
-    }
+      return lut[k] = best;
+    };
     for (let i = 0; i < d.length; i += 4) {
-      const c = pal[lut[(d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i + 2] >> 3]];
+      const k = (d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i + 2] >> 3;
+      const c = pal[lut[k] === 255 ? nearest(k) : lut[k]];
       d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2];
       if (!soft) d[i + 3] = d[i + 3] >= 128 ? 255 : 0;
     }
@@ -82,8 +86,8 @@ const DreamAssets = (() => {
   // One drawing (ImageData, already cut down) in, FRAMES filtered ImageData out.
   // `scale`: how many of its pixels make one pixel of the 2544 x 590 canvas
   // (the driver and the bird are drawn bigger), so the glow spreads as far.
-  // `soft`: keep see-through edges as they are (glowing text) instead of crisp.
-  function apply(src, scale = 1, soft = false) {
+  // `soft`: keep see-through edges as they are (smooth), instead of crisp.
+  function apply(src, scale = 1, soft = true) {
     const w = src.width, h = src.height;
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
@@ -119,7 +123,7 @@ const DreamAssets = (() => {
 
   // A canvas (a name, the route, the pass's print) filtered the same way.
   // Gives { frames, w, h }; with the filter off, frames holds the canvas itself.
-  function filterCanvas(c, scale = 1, soft = false) {
+  function filterCanvas(c, scale = 1, soft = true) {
     const pic = { frames: [c], w: c.width, h: c.height };
     if (!on) return pic;
     const data = c.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, c.width, c.height);

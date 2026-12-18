@@ -1870,16 +1870,6 @@ function openPass(open) {
   passOpenedAt = millis();
   flipped = false; flippedAt = -1e9;   // it opens on its front
 }
-function passButton() {
-  const h = iconSize() * ICON_BUTTON;
-  return { id: "pass", x: iconsLeft(), y: 1.5 * PCT, w: h * 1.35, h, icon: drawPassIcon, enabled: true, tilt: 1,
-    do: () => openPass(!passOpen) };
-}
-// Your pass itself, very small.
-function drawPassIcon(b, now) {
-  const w = b.w * 0.78, h = w * 787 / 1200;
-  if (cardPic.frames.length) drawingContext.drawImage(DreamAssets.frame(cardPic, now), -w / 2, -h / 2, w, h);
-}
 
 // The card: its two faces (canvases of the 1200 x 787 card) on a page
 // element over the game. Click it: it turns over (FLIP_MS) to show its back;
@@ -2167,18 +2157,13 @@ function drawRoute(now, t) {
   pop();
 }
 
-// The pass button is a picture, not words: ICON_BUTTON times the size of
-// the words is its height. On a computer its key (P) is drawn beside it as
-// a little keyboard key, this big.
-const iconsLeft = () => Math.max(1.5 * PCT, screenLeft() + 1.5 * PCT);
-const iconSize = () => (touchScreen() ? 2.6 : 2) * PCT;
-const ICON_BUTTON = 2.6;
+// A button's key, on a computer, is drawn beside it as a little keyboard key, this big.
 const KEY_HINT = 2 * VIEW_W / 100, KEY_CAP = 3.4 * VIEW_W / 100;   // the letter, and the key around it
 
 // --- Buttons ---------------------------------------------------------------------
 // Drawn in the view, in the hand-drawn style of the bus: wobbly corners,
-// grey outline. Your pass in the top left corner; on touch screens, walking
-// buttons at either end.
+// grey outline. On touch screens, walking buttons at either end (the pass
+// has no button: the board at the stop, or the P key, opens it).
 let buttons = [];
 let pressed = null, pressedAt = -1e9;
 const PCT = VIEW_W / 100;   // 1% of the view's width
@@ -2186,7 +2171,7 @@ function drawButtons(now) {
   const touch = touchScreen();
   textFont(FONT);
   textStyle(BOLD);
-  buttons = [passButton()];
+  buttons = [];
   if (touch && me.where === "bus") {
     const side = 5.5 * PCT, y = 0.725 * VIEW_H;
     buttons.push({ id: "front", x: 3 * PCT, y, w: side, h: side, label: "‹", size: 4 * PCT, enabled: true, tilt: -3, do: () => walk(-1) });
@@ -2528,8 +2513,7 @@ function keyPressed(e) {
   if (devOpen() && k === "4") { addBot(); return false; }
   if (devOpen() && k === "5") { toggleStopOnly(); return false; }
   if (devOpen() && k === "6") { toggleDemo(); return false; }
-  const b = buttons.find(b => b.id === (k === "p" ? "pass" : null));
-  if (b) { pressed = b.id; pressedAt = millis(); b.do(); return false; }
+  if (k === "p") { openPass(!passOpen); return false; }
 }
 
 // A tap is handled as a touch; the mouse press a phone fakes after it is ignored.
