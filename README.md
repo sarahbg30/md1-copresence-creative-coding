@@ -8,7 +8,8 @@ You wait at the bus stop with your bus pass. When the bus comes, you get on with
 
 | Version | Play |
 |---|---|
-| **12-17-2026** (latest) | **[sarahbg30.github.io/…/3steps2gether-12-17-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/?stop)** |
+| **12-24-2026** (latest, work in progress: the mini bus) | **[sarahbg30.github.io/…/3steps2gether-12-24-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/?stop)** |
+| **12-17-2026** | **[sarahbg30.github.io/…/3steps2gether-12-17-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/?stop)** |
 | **12-11-2026** (puppet test) | **[sarahbg30.github.io/…/3steps2gether-12-11-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-11-2026/code/)** |
 | **12-03-2026** | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
 | **11-27-2026** (first) | **[sarahbg30.github.io/…/3steps2gether-11-27-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-11-27-2026/code/)** |
@@ -20,6 +21,18 @@ Each version has its own bus: people on one don't meet people on the other.
 Made for the course *Creative Coding & Future Web* (Master Media Design, HEAD–Genève, MD1 2026–27). The brief was ambient co-presence on the web: being on the same site at the same time and noticing each other, without the usual chats, clicks and likes.
 
 A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3stops 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your small actions can meet theirs.
+
+## How to play (12-24)
+
+The version we work on now (a mini bus with three windows is coming). It starts from 12-17, plus:
+
+- **WASD** walk like the arrow keys (ZQSD on a French keyboard: the keys are read by where they are).
+- Put the mouse on a **bird** or a **cloud**: your head turns to it and follows it.
+- The other players see where your head is turned.
+- The heads tip much further up and down.
+- **The demo bird:** the first time, you start a little left of the shelter. A bird lands on the roof and hops to stay above you, trying to catch your eye. Put your mouse on it: a "!" and it flies off, then you walk in to the stop. Only you see your bird. Dev panel **6** turns the demo off (and on again); the browser remembers it.
+- Click the **"Waiting for the bus"** board: your bus pass opens. Its back now says "The bus will come when it will come".
+- On your own computer (localhost), **N** skips the waiting.
 
 ## How to play (12-17)
 
@@ -75,7 +88,8 @@ The shared clock only runs at normal speed: with `?speed=40` you ride alone.
 ## Folders
 
 ```
-3steps2gether-12-17-2026/   the latest: walking in the bus and at the stop, ?stop, riders seen where they are
+3steps2gether-12-24-2026/   the latest, work in progress: the mini bus
+3steps2gether-12-17-2026/   walking in the bus and at the stop, ?stop, riders seen where they are
 3steps2gether-12-11-2026/   the puppet test (Blender characters, walking at the stop, looking around)
 3steps2gether-12-03-2026/   the checklist, the 3D pass
 3steps2gether-11-27-2026/   the first version (one action per rider)
@@ -105,7 +119,7 @@ The filter reads the drawings' pixels, so the page has to be opened through a sm
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000/3steps2gether-12-17-2026/code/
+Then open http://localhost:8000/3steps2gether-12-24-2026/code/
 
 ### How the code is written
 
@@ -133,4 +147,5 @@ Every file follows the same few rules, so you can find your way in any of them:
 
 ## Team
 
-- sarahbg30
+- Sarah ([sarahbg30](https://github.com/sarahbg30))
+- Julianna ([sleeplessclarke](https://github.com/sleeplessclarke))
