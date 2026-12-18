@@ -1036,9 +1036,45 @@ function drawBlob(ctx, x, y, w) {
   ctx.drawImage(blobPicture(), x - w / 2, y - w * 0.15, w, w * 0.3);
 }
 
+// The sky, through the dreamcore filter like the drawings: a square of sky is
+// filtered once per colour (bigger, then its middle kept, so the glow doesn't
+// fade at its edges) and laid over the whole screen side by side, one pattern
+// per frame of grain. Until it's ready, the plain colour.
+const SKY_TILE = 256;
+let skyPic = null, skyPicFor = null;
+function drawSky(now) {
+  const c = window.skyColour || SKY_BLUE, ctx = drawingContext;
+  background(c);
+  if (!DreamAssets.on) return;
+  if (skyPicFor !== c) {
+    skyPicFor = c; skyPic = null;
+    DreamAssets.ready.then(() => {
+      if (skyPicFor !== c) return;
+      const big = document.createElement("canvas");
+      big.width = big.height = 2 * SKY_TILE;
+      const g = big.getContext("2d");
+      g.fillStyle = c;
+      g.fillRect(0, 0, big.width, big.height);
+      const patterns = DreamAssets.filterCanvas(big, 1, false).frames.map(f => {
+        const t = document.createElement("canvas");
+        t.width = t.height = SKY_TILE;
+        t.getContext("2d").drawImage(f, -SKY_TILE / 2, -SKY_TILE / 2);
+        return ctx.createPattern(t, "repeat");
+      });
+      skyPic = { patterns };
+    });
+  }
+  if (!skyPic) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = skyPic.patterns[Math.floor(now / DreamAssets.DELAY) % skyPic.patterns.length];
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.restore();
+}
+
 function draw() {
   const now = millis();
-  background(window.skyColour || SKY_BLUE);
+  drawSky(now);
   if (!ready) { drawLoading(); return; }
   if (portrait()) { drawTurn(); return; }
   newThings();
@@ -1548,12 +1584,13 @@ function followMouse(ctx, face) {
 
 // --- The demo bird -----------------------------------------------------------------
 // The first time you're at the stop, a bird flies in and sits on the shelter's
-// roof. It hops along the roof to stay above you, trying to catch your eye.
+// roof: in from the right edge of the screen, high in the sky, in a long
+// slow arc (DEMO.inMs), gliding up and down a little as it flaps. It hops along the roof to stay above you, trying to catch your eye.
 // It waits until you look at it (your mouse on it, DEMO_SEEN ms): then a "!"
 // and it flies off. Only you see it. Dev option 6 turns it off (kept in the browser).
 // Stop units. DEMO_ROOF: the roof's top, from x lo to hi, y where its feet are.
 const DEMO_ROOF = { lo: 900, hi: 1800, y: 60 };
-const DEMO = { scale: 0.5, sitFrame: 3, inMs: 2600, outMs: 2200, after: 1500, hopMs: 900, hop: 70, hopUp: 22, seen: 500, wow: 900 };
+const DEMO = { scale: 0.5, sitFrame: 3, inMs: 5200, arc: 260, glide: 14, outMs: 2200, after: 800, hopMs: 900, hop: 70, hopUp: 22, seen: 500, wow: 900 };
 const DEMO_KEY = "3stops2gether-noDemo";
 let noDemo = localStorage.getItem(DEMO_KEY) === "1", demoButton = null;
 let demo = null, demoDone = noDemo;   // once a page
@@ -1565,17 +1602,22 @@ function toggleDemo() {
 }
 function drawDemoBird(ctx, now) {
   if (!demo) {
-    if (demoDone || dropping() || !birdPic.frames.length) return;
+    if (demoDone || dropping() || !birdPic.frames.length || myStop.ride !== ride) return;   // the camera placed first (stepWalk)
     const sit = constrain(myStop.x, DEMO_ROOF.lo, DEMO_ROOF.hi);
-    demo = { state: "in", at: now + DEMO.after, from: [2500, -350], x: sit, y: DEMO_ROOF.y, left: true, hopFrom: sit, hopAt: 0, seenSince: null };
+    const [fx, fy] = stopPoint(width + 60, height * 0.12);   // just off the right edge, high up
+    demo = { state: "in", at: now + DEMO.after, from: [fx, fy], x: sit, y: DEMO_ROOF.y, left: true, hopFrom: sit, hopAt: 0, seenSince: null };
   }
   if (now < demo.at) return;
   const d = demo, t = now - d.at;
   let x = d.x, y = d.y, flying = true;
   if (d.state === "in") {
-    const p = Math.min(1, t / DEMO.inMs), e = 1 - (1 - p) * (1 - p);   // slows down to land
-    x = d.from[0] + (d.x - d.from[0]) * e;
-    y = d.from[1] + (d.y - d.from[1]) * e - 60 * Math.sin(p * Math.PI);
+    // Along a curve that goes up through the sky before coming down to the roof,
+    // slowing down to land; a little up and down on the way.
+    const p = Math.min(1, t / DEMO.inMs), e = 1 - (1 - p) * (1 - p);
+    const [ax, ay] = d.from, top = Math.min(ay, d.y) - DEMO.arc, cx = (ax + d.x) / 2;
+    x = (1 - e) * (1 - e) * ax + 2 * (1 - e) * e * cx + e * e * d.x;
+    y = (1 - e) * (1 - e) * ay + 2 * (1 - e) * e * top + e * e * d.y;
+    y += DEMO.glide * Math.sin(t / 280) * (1 - e);
     if (p >= 1) Object.assign(d, { state: "sit", at: now, hopAt: now, hopFrom: d.x });
   } else if (d.state === "sit") {
     flying = false;
@@ -2483,17 +2525,35 @@ function toggleStopOnly() {
   if (stopOnlyButton) stopOnlyButton.style.background = stopOnly ? "#ffd84d" : "";
 }
 
+// Dev option 7: the sky goes through SKIES, one blue after another (kept in the browser);
+// option 8 puts back the original one (SKY_BLUE).
+const SKIES = ["#5cc9ff", "#74c3f5", "#8fd8ff", "#4fb3e8", "#a9dcf5", "#6aa8e0", "#3d9be9", "#b8e6ff"];
+const SKY_KEY = "3stops2gether-sky";
+let skyButton = null;
+function setSky(c) {
+  window.skyColour = c;
+  document.documentElement.style.setProperty("--sky-blue", c);
+  localStorage.setItem(SKY_KEY, c);
+  if (skyButton) { skyButton.textContent = "7 Ciel " + c; skyButton.style.background = c; }
+}
+function nextSky() {
+  const now = window.skyColour || SKY_BLUE;
+  setSky(SKIES[(SKIES.indexOf(now) + 1) % SKIES.length]);
+}
+if (!query.has("stop") && SKIES.includes(localStorage.getItem(SKY_KEY))) setSky(localStorage.getItem(SKY_KEY));
+
 function devPanel() {
   const box = devBox = document.createElement("div");
   box.style.cssText = "position:fixed;top:6px;left:6px;z-index:99;display:none;gap:4px;font:11px sans-serif;opacity:.75";
-  for (const [label, where] of [["1 Arrêt", "stop"], ["2 Bus", "bus"], ["3 Fin", "end"], ["4 Bot", "bot"], ["5 Arrêt seul", "stopOnly"], ["6 Sans démo", "noDemo"]]) {
+  for (const [label, where] of [["1 Arrêt", "stop"], ["2 Bus", "bus"], ["3 Fin", "end"], ["4 Bot", "bot"], ["5 Arrêt seul", "stopOnly"], ["6 Sans démo", "noDemo"], ["7 Ciel", "sky"], ["8 Ciel d'origine", "skyReset"]]) {
     const b = document.createElement("button");
     b.textContent = label;
     b.style.cssText = "padding:2px 6px;cursor:pointer";
-    b.onclick = e => { e.stopPropagation(); where === "bot" ? addBot() : where === "stopOnly" ? toggleStopOnly() : where === "noDemo" ? toggleDemo() : devJump(where); b.blur(); };
+    b.onclick = e => { e.stopPropagation(); where === "bot" ? addBot() : where === "stopOnly" ? toggleStopOnly() : where === "noDemo" ? toggleDemo() : where === "sky" ? nextSky() : where === "skyReset" ? setSky(SKY_BLUE) : devJump(where); b.blur(); };
     if (where === "stopOnly") { stopOnlyButton = b; if (stopOnly) b.style.background = "#ffd84d"; }
     if (where === "noDemo") { demoButton = b; if (noDemo) b.style.background = "#ffd84d"; }
     box.appendChild(b);
+    if (where === "sky") { skyButton = b; setSky(window.skyColour || SKY_BLUE); }
   }
   document.body.appendChild(box);
 }
@@ -2513,6 +2573,8 @@ function keyPressed(e) {
   if (devOpen() && k === "4") { addBot(); return false; }
   if (devOpen() && k === "5") { toggleStopOnly(); return false; }
   if (devOpen() && k === "6") { toggleDemo(); return false; }
+  if (devOpen() && k === "7") { nextSky(); return false; }
+  if (devOpen() && k === "8") { setSky(SKY_BLUE); return false; }
   if (k === "p") { openPass(!passOpen); return false; }
 }
 
