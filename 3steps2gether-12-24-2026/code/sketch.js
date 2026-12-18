@@ -42,7 +42,7 @@ const lang = () => window.LANG || "en";
 const texts = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts.js
 
 // --- Colours (index.html has the same ones as CSS variables) ---------------------
-const SKY_BLUE = "#5cc9ff";       // behind everything (?sky lets you try others: window.skyColour)
+const SKY_BLUE = "#8fd8ff";       // behind everything (?sky lets you try others: window.skyColour)
 const CLOUD_BLUE = "#7896ff";     // the clouds are tinted halfway to this blue (CLOUD_TINT)
 const CLOUD_TINT = 0.5;
 const INK = "#676b6e";            // outlines: the route, the buttons
@@ -58,7 +58,25 @@ const PASS_INK = "#3b3330";       // the writing on your bus pass
 
 // --- Where things are on the bus drawing -----------------------------------------
 const WINDOWS = [190, 318, 615, 912, 1240, 1548, 1866, 2163];   // left edges, front to back
-const WINDOW_BOTTOM = 432;        // below this the bus's body hides what's outside
+const WINDOW_BOTTOM = 432;
+// The bus is cut short: the front, the driver and three windows (up to x
+// BUS_CUT.at), then the drawing's own back end (from x BUS_CUT.back) moved
+// up against them, stretched a little taller (from its bottom) so its roof
+// meets the front's. BUS_MID: the middle of the short bus.
+const BUS_CUT = { at: 1212, back: 2461, bottom: 478, stretch: (478 - 27) / (483 - 47) }, BUS_SHIFT = BUS_CUT.back - BUS_CUT.at, BUS_MID = 712;
+// Draws the bus (`draw`, on the full drawing's units) cut short: twice, each piece clipped.
+function cutBus(ctx, draw) {
+  ctx.save();
+  ctx.beginPath(); ctx.rect(-2 * W, -2 * H, 2 * W + BUS_CUT.at, 5 * H); ctx.clip();
+  draw();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath(); ctx.rect(BUS_CUT.at, -2 * H, W, 5 * H); ctx.clip();
+  ctx.translate(-BUS_SHIFT, BUS_CUT.bottom * (1 - BUS_CUT.stretch));
+  ctx.scale(1, BUS_CUT.stretch);
+  draw();
+  ctx.restore();
+}        // below this the bus's body hides what's outside
 const SEAT_X = {
   [R.LANE.window]: [409, 528, 685, 804, 997, 1134, 1327, 1438, 1634, 1765, 1951, 2057, 2256, 2383],
   [R.LANE.aisle]: [400, 517, 677, 788, 994, 1124, 1322, 1431, 1628, 1754, 1946, 2052, 2256, 2375],
@@ -194,7 +212,7 @@ function loadAll() {
     if (asked === TO_LOAD.length) return;
     const [key, src] = TO_LOAD[asked++];
     loadImage(ASSETS + src, img => {
-      bake(img, key.startsWith("cloud") ? CLOUD_BLUE : null, key === "landscape").then(s => {
+      bake(img, key.startsWith("cloud") ? CLOUD_BLUE : null, key === "landscape", key === "road").then(s => {
         const [px, py] = (window.ASSET_POS || {})[src.split("/").pop()] || [0, 0];   // back where it sat on the full canvas
         s.x += px; s.y += py;
         sprites[key] = s;
@@ -214,7 +232,8 @@ function loadAll() {
 // given WRAP columns of the other side at each edge, then they are cut off
 // again: its blur meets the next copy instead of fading out at the edges.
 const WRAP = 24;
-async function bake(img, tint, wraps = false) {
+const VEIL = 10;   // see bake
+async function bake(img, tint, wraps = false, solid = false) {
   const w = img.width, h = img.height;
   const d = img.canvas.getContext("2d").getImageData(0, 0, w, h).data;
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
@@ -243,6 +262,16 @@ async function bake(img, tint, wraps = false) {
   if (DreamAssets.on) {
     await new Promise(r => setTimeout(r, 0));   // a short break, so the page can paint
     crops = wraps ? DreamAssets.apply(widen(crop, WRAP)).map(d => narrow(d, WRAP)) : DreamAssets.apply(crop);
+  }
+  // `solid` (the road): no see-through inside it, only at its drawn edge, so
+  // where two tiles overlap they look the same as one (no line where they meet).
+  if (solid) for (const c of crops) for (let i = 3; i < c.data.length; i += 4) if (c.data[i] >= 128) c.data[i] = 255;
+  // The filter's glow leaves a faint veil (a few percent) over the whole box
+  // of the picture, which showed as a lighter box around the characters: below
+  // VEIL it goes, the rest of the glow fades in from there.
+  for (const c of crops) for (let i = 3; i < c.data.length; i += 4) {
+    const a = c.data[i];
+    if (a < 255) c.data[i] = a <= VEIL ? 0 : (a - VEIL) * 255 / (255 - VEIL);
   }
   const frames = await Promise.all(crops.map(c => {
     if (window.createImageBitmap) return createImageBitmap(c);
@@ -347,9 +376,20 @@ function toView(g = window) {
   g.translate(viewLeft, viewTop);
   g.scale(zoom);
 }
+// The short bus is made smaller on narrow screens, so all of it fits (with
+// BUS_FIT.margin either side); it shrinks towards its wheels (y BUS_FIT.y).
+const BUS_FIT = { len: BUS_CUT.at + W - BUS_CUT.back - 135, margin: 50, y: 540 };
+const busFit = () => Math.min(1, (screenRight() - screenLeft()) / (BUS_FIT.len + 2 * BUS_FIT.margin));
+function fitBus(g) {
+  const f = busFit();
+  g.translate(BUS_MID, BUS_FIT.y);
+  g.scale(f);
+  g.translate(-BUS_MID, -BUS_FIT.y);
+}
 function toBus(g, now) {
   toView(g);
   g.translate(-viewX.at(now), BUS_TOP);
+  fitBus(g);
   const [lift, tilt] = keyframe(WIGGLE, drive);
   g.translate(0.5 * W, 0.9 * H + lift);
   g.rotate(radians(tilt));
@@ -366,8 +406,7 @@ function centreView(now, instant) {
     viewX.set(-(VIEW_W / 2 + (DROP.x - STOP_CX) * STOP_SCALE), now, instant);
     return;
   }
-  const right = (WINDOWS[i + 1] ?? WINDOWS[i] + 302) - 32;
-  viewX.set((WINDOWS[i] + right) / 2 - VIEW_W / 2, now, instant);
+  viewX.set(BUS_MID - VIEW_W / 2, now, instant);   // the whole short bus, in the middle
 }
 
 // --- The story, on the ribbon ----------------------------------------------------
@@ -758,21 +797,33 @@ function drawRoadTile(ctx, n, bottom, now) {
 // getting off the bus the road doesn't jump. Only here it moves.
 function drawRoad(now) {
   drawStopStrip(now, moved(drive, ROAD) / STOP_SCALE, (ctx, n) => {
-    const bottom = H + STOP_LIFT + ((height - viewTop) / zoom - VIEW_H) / STOP_SCALE - ROAD_DOWN;
+    const bottom = stopBottom() + ((height - viewTop) / zoom - VIEW_H) / stopScale() - ROAD_DOWN;
     drawRoadTile(ctx, n, bottom, now);
   });
 }
+// Side by side tiles (road, hills) meet without a line: each loses TILE_EDGE
+// units at both ends (the drawings' edges are a little lighter, and the
+// filter blurs them) and is stretched TILE_OVERLAP wider to make up for it.
+const TILE_OVERLAP = 24, TILE_EDGE = 10;   // TILE_EDGE at most half of TILE_OVERLAP
+const overlapTile = ctx => {
+  ctx.translate(-TILE_OVERLAP / 2, 0);
+  ctx.scale((W + TILE_OVERLAP) / W, 1);
+  ctx.beginPath();
+  ctx.rect(TILE_EDGE, -10 * H, W - 2 * TILE_EDGE, 30 * H);
+  ctx.clip();
+};
 // Tiles in the stop's units, ROAD_DOWN lower than on their canvas, across the
 // whole screen, slid right by `offset`; draw(ctx, n) paints tile n.
 function drawStopStrip(now, offset, draw) {
   const ctx = drawingContext;
   offset %= 2 * W;
-  const stopX = sx => camX() + ((sx - viewLeft) / zoom - VIEW_W / 2) / STOP_SCALE - offset;
+  const stopX = sx => camX() + ((sx - viewLeft) / zoom - VIEW_W / 2) / stopScale() - offset;
   push();
   toStop();
   for (let n = Math.floor(stopX(0) / W) - 1; n * W < stopX(width); n++) {
     ctx.save();
     ctx.translate(n * W + offset, ROAD_DOWN);
+    overlapTile(ctx);
     draw(ctx, ((n % 2) + 2) % 2);
     ctx.restore();
   }
@@ -788,6 +839,7 @@ function drawLandscapeStrip(ctx, now, dx) {
   for (let n = 0; n < 5; n++) {
     ctx.save();
     ctx.translate(VIEW_W / 2 - 3 * W + n * W + offset + dx, 0);
+    overlapTile(ctx);
     paint(ctx, sprites.landscape, now);
     ctx.restore();
   }
@@ -1036,30 +1088,55 @@ function drawBlob(ctx, x, y, w) {
   ctx.drawImage(blobPicture(), x - w / 2, y - w * 0.15, w, w * 0.3);
 }
 
-// The sky, through the dreamcore filter like the drawings: a square of sky is
-// filtered once per colour (bigger, then its middle kept, so the glow doesn't
-// fade at its edges) and laid over the whole screen side by side, one pattern
-// per frame of grain. Until it's ready, the plain colour.
-const SKY_TILE = 256;
+// The sky, through the dreamcore filter like the drawings. A flat colour gave
+// the filter nothing to work with (the blue went to the top, so the grain was
+// cut off), so the sky gets some nuance first: deeper at the top, lighter and
+// a little lavender towards the horizon (SKY_NUANCE), with a few big soft
+// patches. It is filtered once per colour and screen height, as a band
+// SKY_W pixels wide (with SKY_PAD more each side, cut off after, so the glow
+// doesn't fade at its edges) repeated side by side across the screen, one
+// pattern per frame of grain. Until it's ready, the plain colour.
+const SKY_W = 512, SKY_PAD = 48;
+const SKY_NUANCE = { top: 0.22, horizon: "#efe6ff", low: 0.4, patches: 7, patchAlpha: 0.1 };
 let skyPic = null, skyPicFor = null;
+function skyBand(c, h) {
+  const W = SKY_W + 2 * SKY_PAD, band = document.createElement("canvas");
+  band.width = W; band.height = h;
+  const g = band.getContext("2d"), base = color(c);
+  const top = lerpColor(base, color(0, 40, 120), SKY_NUANCE.top), low = lerpColor(base, color(SKY_NUANCE.horizon), SKY_NUANCE.low);
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, top.toString());
+  grad.addColorStop(0.55, c);
+  grad.addColorStop(1, low.toString());
+  g.fillStyle = grad;
+  g.fillRect(0, 0, W, h);
+  // Big soft patches, lighter, the same at both ends of the band so it repeats without a line.
+  const rnd = (n => () => (n = (n * 16807) % 2147483647) / 2147483647)(11);
+  for (let i = 0; i < SKY_NUANCE.patches; i++) {
+    const x = rnd() * SKY_W, y = rnd() * h * 0.6, r = (0.15 + 0.2 * rnd()) * h;
+    for (const dx of [-SKY_W, 0, SKY_W]) {
+      const rg = g.createRadialGradient(SKY_PAD + x + dx, y, 0, SKY_PAD + x + dx, y, r);
+      rg.addColorStop(0, `rgba(255,255,255,${SKY_NUANCE.patchAlpha})`);
+      rg.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = rg;
+      g.fillRect(0, 0, W, h);
+    }
+  }
+  return band;
+}
 function drawSky(now) {
-  const c = window.skyColour || SKY_BLUE, ctx = drawingContext;
+  const c = window.skyColour || SKY_BLUE, ctx = drawingContext, h = ctx.canvas.height, key = c + h;
   background(c);
   if (!DreamAssets.on) return;
-  if (skyPicFor !== c) {
-    skyPicFor = c; skyPic = null;
+  if (skyPicFor !== key) {
+    skyPicFor = key; skyPic = null;
     DreamAssets.ready.then(() => {
-      if (skyPicFor !== c) return;
-      const big = document.createElement("canvas");
-      big.width = big.height = 2 * SKY_TILE;
-      const g = big.getContext("2d");
-      g.fillStyle = c;
-      g.fillRect(0, 0, big.width, big.height);
-      const patterns = DreamAssets.filterCanvas(big, 1, false).frames.map(f => {
+      if (skyPicFor !== key) return;
+      const patterns = DreamAssets.filterCanvas(skyBand(c, h), 1, false).frames.map(f => {
         const t = document.createElement("canvas");
-        t.width = t.height = SKY_TILE;
-        t.getContext("2d").drawImage(f, -SKY_TILE / 2, -SKY_TILE / 2);
-        return ctx.createPattern(t, "repeat");
+        t.width = SKY_W; t.height = h;
+        t.getContext("2d").drawImage(f, -SKY_PAD, 0);
+        return ctx.createPattern(t, "repeat-x");
       });
       skyPic = { patterns };
     });
@@ -1068,7 +1145,7 @@ function drawSky(now) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = skyPic.patterns[Math.floor(now / DreamAssets.DELAY) % skyPic.patterns.length];
-  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.fillRect(0, 0, ctx.canvas.width, h);
   ctx.restore();
 }
 
@@ -1146,10 +1223,25 @@ const STOP_LIFT = 105, ROAD_DOWN = 150;
 const STOP_SCALE = 0.9, STOP_CX = 1342;   // 1342: the middle of the shelter (818 to 1867)
 // The camera at the stop: STOP_CX, moved by stopCam (stop units). Only the
 // demo's intro moves it: you start left of the shelter (INTRO.x), the camera
-// on you, and it follows you as you walk in, until it's home (INTRO.home).
+// far enough back that you and the whole shelter fit (wideShot), and it comes
+// back to the usual view as you walk in, until you're home (INTRO.home).
 let stopCam = 0, introOn = false, introWalked = false;
+// The camera can also go further back (stopZoom times smaller): only in the
+// intro, for the demo bird (wideShot).
+let stopZoom = 1, stopUp = 0;   // stopUp: the camera looks higher, by that many stop units (the intro's first shot)
 const camX = () => STOP_CX + stopCam;
-const INTRO = { x: 560, lo: 450, home: 980, cam: -420 };
+const stopScale = () => STOP_SCALE * stopZoom;
+const stopBottom = () => H + STOP_LIFT - stopUp;   // what the bottom of the view shows
+const INTRO = { x: 560, lo: 450, home: 1290, left: 380, right: 2000, top: -130, roofAt: 0.9, closer: 1.35 };   // roofAt: where the roof's left end is, in parts of the screen's width; closer: that much bigger
+// The intro's wide shot: as big as if INTRO.left to right and top to the road were all on screen,
+// the left end of the shelter's roof (where the bird lands) at INTRO.roofAt.
+function wideShot() {
+  const s = STOP_SCALE, bottom = H + STOP_LIFT;
+  const zw = (screenRight() - screenLeft()) / (s * (INTRO.right - INTRO.left));
+  const zh = (VIEW_H + viewTop / zoom) / (s * (bottom - INTRO.top));
+  const z = Math.min(1, zw, zh) * INTRO.closer, halfW = (screenRight() - screenLeft()) / (2 * s * z);
+  return { zoom: z, cam: DEMO_ROOF.lo - (INTRO.roofAt - 0.5) * 2 * halfW - STOP_CX };   // on you, the sky and the bird: only the shelter's left end shows
+}
 // Where the ones who don't fit on the bench stand, in the order the spots fill
 // up: x is the centre of their feet, feet a little below the top of the
 // sidewalk (543), or lower for the front row. A crowd covers the board last.
@@ -1180,8 +1272,8 @@ const onBoard = (x, y) => Math.abs(x - BOARD.x) <= BOARD.w / 2 && Math.abs(y - B
 function toStop(g = window) {
   toView(g);
   g.translate(VIEW_W / 2, VIEW_H);
-  g.scale(STOP_SCALE);
-  g.translate(-camX(), -H - STOP_LIFT);
+  g.scale(stopScale());
+  g.translate(-camX(), -stopBottom());
 }
 
 // The people waiting at the same stop as you, in the order they got there, so
@@ -1224,7 +1316,8 @@ const offPosts = x => { for (const p of POSTS) if (Math.abs(x - p) < POST_CLEAR)
 // stays in view), and never onto a post: then on the side of it you can reach.
 const WALK_MARGIN = 80;
 function walkBounds() {
-  const sx = p => camX() + ((p - viewLeft) / zoom - VIEW_W / 2) / STOP_SCALE;
+  if (stopZoom !== 1) return [INTRO.lo, WALK_X[1]];   // the intro's wide shot: you fit in it already
+  const sx = p => camX() + ((p - viewLeft) / zoom - VIEW_W / 2) / stopScale();
   return [Math.max(introOn ? INTRO.lo : WALK_X[0], sx(0) + WALK_MARGIN), Math.min(WALK_X[1], sx(width) - WALK_MARGIN)];
 }
 function fitX(x) {
@@ -1262,7 +1355,7 @@ function sitFrame(now) {
 function stopPoint(px, py) {
   [px, py] = unzoomed(px, py);
   const x = (px - viewLeft) / zoom, y = (py - viewTop) / zoom;
-  return [camX() + (x - VIEW_W / 2) / STOP_SCALE, H + STOP_LIFT + (y - VIEW_H) / STOP_SCALE];
+  return [camX() + (x - VIEW_W / 2) / stopScale(), stopBottom() + (y - VIEW_H) / stopScale()];
 }
 function seatAt(px, py) {
   const [x, y] = stopPoint(px, py), s = sprites.BlueStop, bench = benchRiders();
@@ -1271,7 +1364,7 @@ function seatAt(px, py) {
 }
 function seatX(j) { return BENCH[j] + sprites.BlueStop.w / 2; }
 function stopClick(px, py) {
-  if (dropping()) return;   // still getting off the bus
+  if (dropping() || introFrozen()) return;   // still getting off the bus, or the demo bird is there
   if (onBoard(...stopPoint(px, py))) { openPass(!passOpen); return; }   // the board shows your bus pass
   const j = seatAt(px, py);
   // Seated, only your own seat does something: a click on it gets you up,
@@ -1291,13 +1384,46 @@ function stopClick(px, py) {
   myStop.tx = fitX(x);
   myStop.tfeet = constrain(y, ...WALK_FEET);
 }
-// The intro's camera: on you while you're left of home; once the bird has
-// flown off, you walk in to the shelter on your own, once.
+// The intro's camera: the wide shot while the bird is there; once it has
+// flown off, you walk in to the shelter on your own, once, and the usual view comes back.
+// Until then you can't walk, only look around.
+// FIRST: the first shot, as big as the wide shot but looking at nothing but
+// sky: as if the shelter's roof (its left end) were at `roof` (parts of the
+// screen), then `rise` of the screen higher. The bird, carrying on from the
+// loading screen, comes down onto the roof, and the camera comes down with it,
+// at its pace, in one move all the way to the wide shot: the shelter comes up
+// into view from the bottom of the page.
+const FIRST = { roof: [0.15, 0.8], rise: 0.4 };
+const introFrozen = () => introOn && !demoDone;
+// The demo is a time alone: until it's over and you've walked in, nobody sees
+// you and you see nobody, and the bus waits (holdBus). Then you join the
+// shared bus (joinLoop again, from now) and the others come (syncPeople).
+const alone = () => !demoDone || introOn;
+function endAlone() {
+  if (LIVE) joinLoop();
+  sendMe();
+}
+function firstShot(z) {
+  const s = STOP_SCALE * z, vx = (FIRST.roof[0] * width - viewLeft) / zoom, vy = (FIRST.roof[1] * height - viewTop) / zoom;
+  return { cam: DEMO_ROOF.lo - (vx - VIEW_W / 2) / s - STOP_CX, up: H + STOP_LIFT - (DEMO_ROOF.y - (vy - VIEW_H) / s) + FIRST.rise * height / zoom / s };
+}
+// How far the bird has come down (0 to 1), eased like its flight.
+function birdDown() {
+  const p = demo?.state === "in" ? Math.min(1, Math.max(0, millis() - demo.at) / DEMO.inMs) : demo ? 1 : 0;
+  return easeInOut(p);
+}
 function stepIntro() {
+  stopZoom = 1; stopUp = 0;
   if (!introOn) { stopCam = 0; return; }
   if (demoDone && !introWalked) { introWalked = true; if (myStop.seat === null) { myStop.tx = 1300; myStop.tfeet = 578; } }
-  stopCam = constrain(myStop.x - INTRO.home, INTRO.cam, 0);
-  if (demoDone && myStop.x >= INTRO.home) { introOn = false; stopCam = 0; }
+  const w = wideShot(), t = easeInOut(constrain((myStop.x - INTRO.x) / (INTRO.home - INTRO.x), 0, 1));
+  stopCam = lerp(w.cam, 0, t); stopZoom = lerp(w.zoom, 1, t);   // walking in brings the usual view back
+  if (!demoDone) {   // from the first shot down to the wide one, with the bird
+    const k = birdDown(), f = firstShot(w.zoom);
+    stopCam = lerp(f.cam, stopCam, k);
+    stopUp = lerp(f.up, 0, k);
+  }
+  if (demoDone && myStop.x >= INTRO.home) { introOn = false; stopCam = 0; stopZoom = 1; endAlone(); }
 }
 function stepWalk(now) {
   if (myStop.ride !== ride) {
@@ -1319,7 +1445,7 @@ function stepWalk(now) {
   // it, up and down further from or nearer to the road.
   const ax = (held("right") ? 1 : 0) - (held("left") ? 1 : 0);
   const ay = (held("down") ? 1 : 0) - (held("up") ? 1 : 0);
-  if (atStop() && !dropping() && (ax || ay)) {
+  if (atStop() && !dropping() && !introFrozen() && (ax || ay)) {
     myStop.seat = null;
     // Walking into a post takes you past it, never onto it.
     const tx = constrain(myStop.x + ax * 40, ...WALK_X), p = POSTS.find(p => Math.abs(tx - p) < POST_CLEAR);
@@ -1584,13 +1710,13 @@ function followMouse(ctx, face) {
 
 // --- The demo bird -----------------------------------------------------------------
 // The first time you're at the stop, a bird flies in and sits on the shelter's
-// roof: in from the right edge of the screen, high in the sky, in a long
-// slow arc (DEMO.inMs), gliding up and down a little as it flaps. It hops along the roof to stay above you, trying to catch your eye.
+// roof: in the intro's wide shot it comes in from the top right and glides
+// down to the roof's left end (DEMO.inMs). It stays where it landed, waiting to catch your eye.
 // It waits until you look at it (your mouse on it, DEMO_SEEN ms): then a "!"
 // and it flies off. Only you see it. Dev option 6 turns it off (kept in the browser).
 // Stop units. DEMO_ROOF: the roof's top, from x lo to hi, y where its feet are.
 const DEMO_ROOF = { lo: 900, hi: 1800, y: 60 };
-const DEMO = { scale: 0.5, sitFrame: 3, inMs: 5200, arc: 260, glide: 14, outMs: 2200, after: 800, hopMs: 900, hop: 70, hopUp: 22, seen: 500, wow: 900 };
+const DEMO = { scale: 0.5, sitFrame: 3, inMs: 4200, arc: 40, bend: 0.35, glide: 10, outMs: 2200, after: 0, seen: 500, wow: 900 };
 const DEMO_KEY = "3stops2gether-noDemo";
 let noDemo = localStorage.getItem(DEMO_KEY) === "1", demoButton = null;
 let demo = null, demoDone = noDemo;   // once a page
@@ -1603,37 +1729,28 @@ function toggleDemo() {
 function drawDemoBird(ctx, now) {
   if (!demo) {
     if (demoDone || dropping() || !birdPic.frames.length || myStop.ride !== ride) return;   // the camera placed first (stepWalk)
-    const sit = constrain(myStop.x, DEMO_ROOF.lo, DEMO_ROOF.hi);
-    const [fx, fy] = stopPoint(width + 60, height * 0.12);   // just off the right edge, high up
-    demo = { state: "in", at: now + DEMO.after, from: [fx, fy], x: sit, y: DEMO_ROOF.y, left: true, hopFrom: sit, hopAt: 0, seenSince: null };
+    // From where the loading screen's bird was, in the middle of the screen
+    // (its middle there; here x, y is its feet), down to the left end of the roof.
+    const [fx, fy] = stopPoint(width / 2, height / 2);
+    demo = { state: "in", at: now + DEMO.after, from: [fx, fy + 0.32 * BIRD.h * DEMO.scale], x: DEMO_ROOF.lo, y: DEMO_ROOF.y, left: true, seenSince: null };
   }
   if (now < demo.at) return;
   const d = demo, t = now - d.at;
   let x = d.x, y = d.y, flying = true;
   if (d.state === "in") {
-    // Along a curve that goes up through the sky before coming down to the roof,
-    // slowing down to land; a little up and down on the way.
-    const p = Math.min(1, t / DEMO.inMs), e = 1 - (1 - p) * (1 - p);
-    const [ax, ay] = d.from, top = Math.min(ay, d.y) - DEMO.arc, cx = (ax + d.x) / 2;
+    // Down to the left along a gentle curve, steeper at first, flatter as it
+    // comes in to land; it sets off gently (it was hovering on the loading
+    // screen) and slows down to land; a little up and down on the way.
+    const p = Math.min(1, t / DEMO.inMs), e = easeInOut(p);
+    const [ax, ay] = d.from, cx = d.x + (ax - d.x) * DEMO.bend, cy = d.y - DEMO.arc;
     x = (1 - e) * (1 - e) * ax + 2 * (1 - e) * e * cx + e * e * d.x;
-    y = (1 - e) * (1 - e) * ay + 2 * (1 - e) * e * top + e * e * d.y;
+    y = (1 - e) * (1 - e) * ay + 2 * (1 - e) * e * cy + e * e * d.y;
     y += DEMO.glide * Math.sin(t / 280) * (1 - e);
-    if (p >= 1) Object.assign(d, { state: "sit", at: now, hopAt: now, hopFrom: d.x });
+    if (p >= 1) { Object.assign(d, { state: "sit", at: now }); }
   } else if (d.state === "sit") {
     flying = false;
-    // A hop now and then, towards you.
-    const want = constrain(myStop.x, DEMO_ROOF.lo, DEMO_ROOF.hi);
-    const h = Math.min(1, (now - d.hopAt) / 250);
-    if (h >= 1 && now - d.hopAt > DEMO.hopMs && Math.abs(want - d.x) > 20) {
-      d.hopFrom = d.x;
-      d.x += constrain(want - d.x, -DEMO.hop, DEMO.hop);
-      d.left = want < d.hopFrom;
-      d.hopAt = now;
-    }
-    const hp = Math.min(1, (now - d.hopAt) / 250);
-    x = d.hopFrom + (d.x - d.hopFrom) * hp;
-    y = d.y - DEMO.hopUp * Math.sin(hp * Math.PI);
-    if (hp < 1) flying = true;   // wings open in the hop
+    // It stays where it landed, whatever you do.
+    x = d.x; y = d.y;
     // You look at it: your mouse on it, long enough.
     if (focus === d) { d.seenSince ??= now; if (now - d.seenSince > DEMO.seen) Object.assign(d, { state: "wow", at: now }); }
     else d.seenSince = null;
@@ -1659,9 +1776,9 @@ function drawDemoBird(ctx, now) {
   if (d.state === "wow") {
     ctx.save();
     ctx.fillStyle = INK;
-    ctx.font = `bold 110px "${FONT}"`;
+    ctx.font = `bold 60px "${FONT}"`;   // the "!", small
     ctx.textAlign = "center";
-    ctx.fillText("!", x + 10, y - h * sc * 0.55);
+    ctx.fillText("!", x + 6, y - h * sc * 0.6);
     ctx.restore();
   }
 }
@@ -1715,6 +1832,7 @@ function drawStopOutside(now) {
 
 function drawStop(now, t) {
   const ctx = drawingContext;
+  stepWalk(now);   // first: it moves the camera, which everything below is drawn with
   drawSky(now);
   moveBirds(now);
   push();
@@ -1725,19 +1843,22 @@ function drawStop(now, t) {
   toStop();
   // The road below the sidewalk, standing still, across the whole screen
   // (every second tile flipped so the edges meet, like on the bus).
-  const stopX = sx => camX() + ((sx - viewLeft) / zoom - VIEW_W / 2) / STOP_SCALE;
-  const bottom = H + STOP_LIFT + ((height - viewTop) / zoom - VIEW_H) / STOP_SCALE - ROAD_DOWN;
-  for (let n = Math.floor(stopX(0) / W) - 1; n * W < stopX(width); n++) {
-    ctx.save();
-    ctx.translate(n * W, ROAD_DOWN);
-    paint(ctx, sprites.landscape, now);   // behind the road
-    drawRoadTile(ctx, n, bottom, now);
-    ctx.restore();
-  }
+  const stopX = sx => camX() + ((sx - viewLeft) / zoom - VIEW_W / 2) / stopScale();
+  const bottom = stopBottom() + ((height - viewTop) / zoom - VIEW_H) / stopScale() - ROAD_DOWN;
+  // All the hills first, then all the road: a tile's hills never land on the
+  // tile before's road (that left a thin line where they meet).
+  for (const layer of ["hills", "road"])
+    for (let n = Math.floor(stopX(0) / W) - 1; n * W < stopX(width); n++) {
+      ctx.save();
+      ctx.translate(n * W, ROAD_DOWN);
+      overlapTile(ctx);
+      if (layer === "hills") paint(ctx, sprites.landscape, now);   // behind the road
+      else drawRoadTile(ctx, n, bottom, now);
+      ctx.restore();
+    }
   paint(ctx, sprites.StopGround, now);
   // Shadows on the ground: under the shelter's feet, and under the people.
   for (const [x, y, w] of SHELTER_FEET) drawBlob(ctx, x, y, w);
-  stepWalk(now);
   stepOthers();
   const bench = benchRiders();
   bench.forEach((r, j) => r && drawBlob(ctx, BENCH[j] + SEAT_FEET + scootOf(r), SEAT_SHADOW_Y, 90));
@@ -2031,11 +2152,12 @@ function drawShadow(now) {
   push();
   toView();
   translate(-viewX.at(now), BUS_TOP);
-  translate(0.53 * W, 0.9 * H);
+  fitBus(window);
+  translate(BUS_MID, 0.9 * H);
   scale(sx, sy);
-  translate(-0.53 * W, -0.9 * H);
+  translate(-BUS_MID, -0.9 * H);
   drawingContext.globalAlpha = alpha;
-  drawingContext.drawImage(shadowImg, 0, 0, W, H);
+  cutBus(drawingContext, () => drawingContext.drawImage(shadowImg, 0, 0, W, H));
   pop();
 }
 
@@ -2044,6 +2166,10 @@ function drawBus(now) {
   push();
   toBus(window, now);
   busInv = ctx.getTransform().inverse();   // for clicks on the seats
+  cutBus(ctx, () => drawBusInside(ctx, now));
+  pop();
+}
+function drawBusInside(ctx, now) {
 
   // Inside: the glass seen from inside, the clouds outside, the bus inside,
   // the riders behind and in front of the front seats.
@@ -2089,7 +2215,6 @@ function drawBus(now) {
   FRONT_GLASS.forEach(([px, py]) => vertex(px, py));
   endShape(CLOSE);
   paint(ctx, sprites.coque, now);
-  pop();
 }
 
 // Riders on the bus, as [drawing, dx, dy], by layer.
@@ -2271,6 +2396,7 @@ function drawButtons(now) {
 const inside = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 
 function pressAt(px, py) {
+  if (passOpen) { openPass(false); return; }   // a click anywhere but on the pass (it keeps its own clicks) puts it away
   if (!ready || portrait()) return;
   const [x, y] = [(px - viewLeft) / zoom, (py - viewTop) / zoom];
   const b = buttons.find(b => b.enabled && inside(b, x, y));
@@ -2347,16 +2473,13 @@ function drawDropOff(ctx, now) {
   const go = Math.max(0, e - DROP.leave) / (DROP.gone - DROP.leave);
   const x = DROP.x - DROP.away * go * go;
   const s = DROP.scale, top = DROP.bottom - H * s;
-  drawBlob(ctx, x + W * s * 0.5, DROP.bottom - 4, W * s * 0.9);
+  drawBlob(ctx, x + BUS_MID * s, DROP.bottom - 4, BUS_FIT.len * s * 0.9);   // under the short bus
   ctx.save();
   ctx.translate(x, top);
   ctx.scale(s, s);
   const bounce = go > 0 ? 4 * Math.sin(now / 90) : 0;   // the engine shakes it a little as it goes
   ctx.translate(0, bounce);
-  paint(ctx, sprites.window, now);
-  paint(ctx, sprites.interior, now);
-  paint(ctx, sprites.seats, now);
-  paint(ctx, sprites.coque, now);
+  cutBus(ctx, () => ["window", "interior", "seats", "coque"].forEach(k => paint(ctx, sprites[k], now)));
   ctx.restore();
 }
 function playAgain(withPass = true) {
@@ -2383,7 +2506,7 @@ function busSeatAt(px, py) {
   const d = pixelDensity(), p = busInv.transformPoint(new DOMPoint(px * d, py * d));
   if (p.y < SEAT_TOP || p.y > SEAT_BOTTOM) return null;
   let row = -1, best = SEAT_REACH;
-  SEAT_X[R.LANE.window].forEach((sx, i) => { const dx = Math.abs(p.x - sx); if (dx < best) { best = dx; row = i; } });
+  SEAT_X[R.LANE.window].slice(0, R.ROWS).forEach((sx, i) => { const dx = Math.abs(p.x - sx); if (dx < best) { best = dx; row = i; } });
   if (row < 0) return null;
   if (me.row === row && me.lane !== R.LANE.standing) return { row, lane: me.lane, mine: true };
   const want = p.y < SEAT_SPLIT ? R.LANE.window : R.LANE.aisle;
@@ -2515,7 +2638,7 @@ function stepBot(now) {
 const HOLD_AHEAD = 60000;
 let stopOnly = query.has("stop"), stopOnlyButton = null;
 function holdBus() {
-  if (!stopOnly || !atStop()) return;
+  if (!(stopOnly || alone()) || !atStop()) return;   // only the stop, or the demo: the bus waits
   const short = HOLD_AHEAD - (ride.nextStopAt - clock());
   if (short > 0) t0 += short / SPEED;
 }
@@ -2527,7 +2650,7 @@ function toggleStopOnly() {
 
 // Dev option 7: the sky goes through SKIES, one blue after another (kept in the browser);
 // option 8 puts back the original one (SKY_BLUE).
-const SKIES = ["#5cc9ff", "#74c3f5", "#8fd8ff", "#4fb3e8", "#a9dcf5", "#6aa8e0", "#3d9be9", "#b8e6ff"];
+const SKIES = ["#8fd8ff", "#5cc9ff", "#74c3f5", "#4fb3e8", "#a9dcf5", "#6aa8e0", "#3d9be9", "#b8e6ff"];
 const SKY_KEY = "3stops2gether-sky";
 let skyButton = null;
 function setSky(c) {
@@ -2561,6 +2684,7 @@ window.addEventListener("load", devPanel);
 
 function keyPressed(e) {
   if (e?.metaKey || e?.ctrlKey || e?.altKey) return;   // Cmd+Shift+R and the like stay the browser's
+  if (passOpen) { openPass(false); return false; }      // any key puts your pass away
   if (isKey(e, "left")) { walk(-1); return false; }
   if (isKey(e, "right")) { walk(+1); return false; }
   if (isKey(e, "up") || isKey(e, "down")) return false;   // the stop: stepWalk reads them
@@ -2603,7 +2727,7 @@ const colourOf = pid => R.COLOURS[[...pid].reduce((h, c) => h + c.charCodeAt(0),
 // Your place goes out when it changes: from draw(), and once a second, so it
 // still goes out while your tab is in the background (draw() pauses then).
 function sendMe() {
-  if (!window.Live || !LIVE || !ready) return;
+  if (!window.Live || !LIVE || !ready || alone()) return;   // nobody sees you during the demo
   const state = { v: TIMETABLE, name: me.name, last: me.last, boardAt: boardStop, since: me.since, where: me.where, row: me.row, lane: me.lane,
     lookAt: (gaze.r && pidOf(gaze.r)) || null,     // whose face your mouse is on
     look: myLook,                                    // where your head is turned ("c", "3", "f0"…)
@@ -2623,6 +2747,11 @@ setInterval(() => {
 function syncPeople() {
   const live = window.Live;
   if (!live || !LIVE) return;
+  if (alone()) {   // the demo: nobody else, yet
+    for (const r of others.values()) { r.where = "gone"; ride.queue = ride.queue.filter(id => id !== r.id); }
+    others.clear();
+    return;
+  }
   sendMe();
 
   const here = new Set();

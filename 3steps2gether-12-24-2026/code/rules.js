@@ -1,6 +1,6 @@
 // The rules of "the bus". No DOM here, so `node --test` can run them.
 //
-// The drawing shows one side of the bus: 14 rows of two seats, a window seat
+// The drawing shows one side of the bus: 6 rows of two seats, a window seat
 // (the back row in the drawing) and an aisle seat (the front row), with
 // standing room in the aisle. The other side of the aisle is out of view,
 // so nobody there can be a neighbour.
@@ -27,8 +27,8 @@
   // past your window; sketch.js sees the birds and says so).
   const ORDER = Object.keys(TEXT.en.actions);
 
-  const ROWS = 14;
-  const SEATS = ROWS * 2;            // 28 seats, and room for 28 riders
+  const ROWS = 6;                    // the bus is cut short: three windows
+  const SEATS = ROWS * 2;            // 12 seats, and room for 12 riders
   const LANE = { window: 0, aisle: 1, standing: 2 };
 
   const MAX_BOARD = 5;               // at most 5 people board per stop
