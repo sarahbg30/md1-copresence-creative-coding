@@ -1,14 +1,14 @@
 # 3stops 2gether
 
-A shared bus ride.
+A silly, cute shared bus ride, where the only thing you do is look.
 
-You wait at the bus stop. When the bus comes, you get on with the others. Nobody chats and nobody likes anything: you ride side by side, see what the others are doing.
+You wait at the bus stop. When the bus comes, you get on with the others. Nobody chats and nobody likes anything: you ride side by side and see what the others are doing. Your mouse is your eyes: wherever you put it, your character's head turns, and everyone else sees where you are looking. You can look out at a bird or a cloud, or look at someone. They may look back, or they may not. When two people really look at each other, the screen slowly closes in on the two of them, like a very dramatic movie about nothing. It is silly and cute on purpose: big round heads turning, staring contests with strangers, everyone checking out the same little bird.
 
 ## Live sites
 
 | Version | Play |
 |---|---|
-| **12-24-2026** (latest: the mini bus, the bird that lands) | **[sarahbg30.github.io/…/3steps2gether-12-24-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/?stop)** |
+| **12-24-2026** (latest: looking, the mini bus, the bird that lands) | **[sarahbg30.github.io/…/3steps2gether-12-24-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-24-2026/code/?stop)** |
 | **12-17-2026** | **[sarahbg30.github.io/…/3steps2gether-12-17-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/)** · only the bus stop: **[…/code/?stop](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-17-2026/code/?stop)** |
 | **12-11-2026** (puppet test) | **[sarahbg30.github.io/…/3steps2gether-12-11-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-11-2026/code/)** |
 | **12-03-2026** | **[sarahbg30.github.io/…/3steps2gether-12-03-2026](https://sarahbg30.github.io/md1-copresence-creative-coding/3steps2gether-12-03-2026/code/)** |
@@ -31,17 +31,36 @@ The first tries, before *3stops 2gether*. In these, everyone else on the bus is 
 
 Made for the course *Creative Coding & Future Web* (Master Media Design, HEAD–Genève, MD1 2026–27). The brief was ambient co-presence on the web: being on the same site at the same time and noticing each other, without the usual chats, clicks and likes.
 
-A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. *3stops 2gether* turns that quiet side-by-side feeling into a website: you are present, you see the others, and your small actions can meet theirs.
+A bus is a place where we do exactly that. We share a small space with strangers and see them out of the corner of our eye, but we rarely speak. What happens between us is mostly looks: we glance at someone, look away when they notice, stare out of the window, catch someone's eye by accident. Seen from outside, it is a little absurd.
 
-## How to play (12-24)
+*3stops 2gether* plays with those looks and pushes them until they get funny. The first versions gave each rider things to do (an action, then a checklist of three). Since 12-11 we have taken almost everything away and kept the looking: it is the one thing everyone does on a bus, and with exaggerated heads, a zoom that takes a stare far too seriously and birds that wait to be noticed, it turns into a silly, cute game of being together without speaking.
 
-The version we work on now. It starts from 12-17, plus:
+## Looking (12-24)
 
-- **The beginning.** The yellow bird of the loading screen keeps flying straight into the game: the camera comes down with it from the sky, and it lands on the left of the shelter's roof. You stand a little to the left, and while it is there you can't walk, only look.
-- **The demo bird is your alone time.** It sits on the roof and waits for you to look at it. Put your mouse on it: a "!", it flies off, and you walk in to the stop. Only then do you see the other players, and they see you. Dev panel **6** turns the demo off (and on again); the browser remembers it.
+The version we work on now. Everything in it is built around where you look.
+
+- **Your mouse is your eyes.** Your character's head follows the mouse, in twelve directions, and tips far up and down. Put the mouse right on your face and you look straight ahead.
+- **Everyone sees where you look.** The other players see your head turn, live, and you see theirs.
+- **Looking at things.** Put the mouse on a **bird** or a **cloud**: your head turns to it and follows it as it moves. Only birds and clouds can be looked at, so the look doesn't jump around.
+- **Looking at someone.** Put the mouse on another player's face: your head turns to them, and they see it. They can look back, or keep looking elsewhere.
+- **Looking at each other.** When both of you look at each other at the same time, the screen slowly zooms in on the two of you, for as long as you hold it. When one of you looks away, it comes back.
+- **The demo bird teaches you to look.** At the beginning, the yellow bird of the loading screen keeps flying into the game and lands on the left of the shelter's roof. You can't walk yet, only look. The bird waits for you to look at it: put your mouse on it, a "!" shows, it flies off, and you walk in to the stop. This is your alone time; only then do you see the other players, and they see you. Dev panel **6** turns the demo off (and on again); the browser remembers it.
+- **A bot to look at.** Dev panel **4** adds a rider who sometimes looks back when you look at it, sometimes not, and sometimes looks at you first. It is how we test looks when we are alone.
+
+### Where we want to go
+
+Ideas we are working on, not in the game yet:
+
+- Looking at someone who doesn't look back.
+- A small drop of sweat when a look goes on a bit too long.
+- Being able to look at the birds together, and the birds reacting to looks.
+
+### The rest of 12-24
+
+It starts from 12-17, plus:
+
 - **WASD** walk like the arrow keys (ZQSD on a French keyboard: the keys are read by where they are).
-- Put the mouse on a **bird** or a **cloud**: your head turns to it and follows it. The other players see where your head is turned, and the heads tip much further up and down.
-- **The mini bus.** The bus is cut down to three windows and two wheels, and the whole of it fits on the screen.
+- **The mini bus.** The bus is cut down to three windows and two wheels, and the whole of it fits on the screen, so you can see everyone's heads at once.
 - **Your bus pass.** There is no pass button any more: click the **"Waiting for the bus"** board (or press **P**). Its back says "The bus will come when it will come". Any key, or a click outside the pass, puts it away.
 - **The sky** is a light blue, #8FD8FF, and goes through the dreamcore filter like the drawings. Dev panel **7** tries other blues, **8** comes back to this one.
 - On your own computer (localhost), **N** skips the waiting.
@@ -100,7 +119,7 @@ The shared clock only runs at normal speed: with `?speed=40` you ride alone.
 ## Folders
 
 ```
-3steps2gether-12-24-2026/   the latest: the mini bus, the bird that lands, the demo
+3steps2gether-12-24-2026/   the latest: looking at each other, the mini bus, the demo bird
 3steps2gether-12-17-2026/   walking in the bus and at the stop, ?stop, riders seen where they are
 3steps2gether-12-11-2026/   the puppet test (Blender characters, walking at the stop, looking around)
 3steps2gether-12-03-2026/   the checklist, the 3D pass
