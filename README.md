@@ -16,6 +16,17 @@ You wait at the bus stop with your bus pass. When the bus comes, you get on with
 
 Each version has its own bus: people on one don't meet people on the other.
 
+### Early prototypes (November 2026)
+
+The first tries, before *3stops 2gether*. In these, everyone else on the bus is a fake rider, so you ride alone.
+
+| Prototype | Play |
+|---|---|
+| **Illustrated** (Nov 18): the orange departure board, the bus GIF, faces in the windows, a `next` button to skip the wait | **[…/prototypes-11-2026/](https://sarahbg30.github.io/md1-copresence-creative-coding/prototypes-11-2026/)** |
+| **ASCII** (Nov 18): everything drawn in text, a double decker on phones | **[…/prototypes-11-2026/ascii/](https://sarahbg30.github.io/md1-copresence-creative-coding/prototypes-11-2026/ascii/)** |
+| **p5.js bus** (Nov 27): the drawings in p5.js with the dreamcore filter, starting at the bus stop | **[…/prototypes-11-2026/bus-p5/](https://sarahbg30.github.io/md1-copresence-creative-coding/prototypes-11-2026/bus-p5/)** |
+| **Drawn bus game** (Nov 17): the first game with the drawings, walk buttons on phones | **[…/prototypes-11-2026/bus/](https://sarahbg30.github.io/md1-copresence-creative-coding/prototypes-11-2026/bus/)** |
+
 ## Context
 
 Made for the course *Creative Coding & Future Web* (Master Media Design, HEAD–Genève, MD1 2026–27). The brief was ambient co-presence on the web: being on the same site at the same time and noticing each other, without the usual chats, clicks and likes.
@@ -94,6 +105,7 @@ The shared clock only runs at normal speed: with `?speed=40` you ride alone.
 3steps2gether-12-11-2026/   the puppet test (Blender characters, walking at the stop, looking around)
 3steps2gether-12-03-2026/   the checklist, the 3D pass
 3steps2gether-11-27-2026/   the first version (one action per rider)
+prototypes-11-2026/         the November prototypes: illustrated (/), ascii/, bus-p5/, bus/
   code/              the website
     index.html       the page: the language screen, the loading bird, the 3D pass
     sketch.js        the game, drawn with p5.js

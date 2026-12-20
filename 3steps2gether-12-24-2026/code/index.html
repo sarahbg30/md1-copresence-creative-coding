@@ -239,6 +239,7 @@
     const isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
     const standalone = navigator.standalone || matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches;
     const update = () => button.classList.toggle("show", !standalone && !isFull());
+    window.fullButtonShown = () => getComputedStyle(button).display !== "none";   // the demo bird keeps clear of it (sketch.js wideShot)
     for (const el of [button, hint]) for (const type of ["touchstart", "mousedown"]) el.addEventListener(type, e => e.stopPropagation());
     button.addEventListener("click", () => {
       const showHint = () => hint.classList.add("show");
@@ -264,7 +265,7 @@
   // wideShot, DEMO.scale, STOP_SCALE): keep these numbers the same as there.
   const sizeBird = () => {
     const vw = Math.min(innerWidth, innerHeight * 980 / 650), zoom = vw / 980, top = (innerHeight - 650 * zoom) / 2;
-    const wide = 1.35 * Math.min(1, innerWidth / zoom / (0.9 * (2000 - 380)), (650 + top / zoom) / (0.9 * (590 + 105 + 130)));   // 1.35: INTRO.closer
+    const wide = Math.min(1.35 * Math.min(1, innerWidth / zoom / (0.9 * (2000 - 380)), (650 + top / zoom) / (0.9 * (590 + 105 + 130))), (650 + top / zoom) / (0.9 * (590 + 105 + (window.fullButtonShown?.() ? 160 : 90))));   // 1.35: INTRO.closer; the last one: INTRO.sky, INTRO.button (sketch.js wideShot)
     const h = 216 * 0.5 * 0.9 * wide * zoom, w = h * 176 / 216;
     window.loadingBirdH = h;   // the language screen's middle bird carries on at this size
     Object.assign(document.getElementById("loading-bird")?.style ?? {}, { width: w + "px", height: h + "px", margin: `${-h / 2}px 0 0 ${-w / 2}px` });
@@ -298,7 +299,7 @@
 <script src="../resized-assets/positions.js?v=3"></script>
 <script src="dreamcore-assets.js?v=7"></script>
 <script src="dreamcore-filter.js?v=4"></script>
-<script src="sketch.js?v=316"></script>
+<script src="sketch.js?v=318"></script>
 <script type="module" src="live.js?v=9"></script>
 </body>
 </html>

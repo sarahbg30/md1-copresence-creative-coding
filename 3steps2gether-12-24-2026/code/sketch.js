@@ -1245,14 +1245,17 @@ let stopZoom = 1, stopUp = 0;   // stopUp: the camera looks higher, by that many
 const camX = () => STOP_CX + stopCam;
 const stopScale = () => STOP_SCALE * stopZoom;
 const stopBottom = () => H + STOP_LIFT - stopUp;   // what the bottom of the view shows
-const INTRO = { x: 560, lo: 450, home: 1290, left: 380, right: 2000, top: -130, roofAt: 0.9, closer: 1.35 };   // roofAt: where the roof's left end is, in parts of the screen's width; closer: that much bigger
+const INTRO = { x: 560, lo: 450, home: 1290, left: 380, right: 2000, top: -130, sky: -90, button: 70, roofAt: 0.9, closer: 1.35 };   // roofAt: where the roof's left end is, in parts of the screen's width; closer: that much bigger; sky: the highest the bird on the roof reaches, kept on screen (button: more, under the phone's full screen button)
 // The intro's wide shot: as big as if INTRO.left to right and top to the road were all on screen,
 // the left end of the shelter's roof (where the bird lands) at INTRO.roofAt.
 function wideShot() {
   const s = STOP_SCALE, bottom = H + STOP_LIFT;
   const zw = (screenRight() - screenLeft()) / (s * (INTRO.right - INTRO.left));
   const zh = (VIEW_H + viewTop / zoom) / (s * (bottom - INTRO.top));
-  const z = Math.min(1, zw, zh) * INTRO.closer, halfW = (screenRight() - screenLeft()) / (2 * s * z);
+  // closer, but never so close that the bird on the roof (up to INTRO.sky) leaves the top of a wide, low screen (a phone on its side)
+  const sky = INTRO.sky - (window.fullButtonShown?.() ? INTRO.button : 0);   // more sky under the full screen button
+  const zBird = (VIEW_H + viewTop / zoom) / (s * (bottom - sky));
+  const z = Math.min(Math.min(1, zw, zh) * INTRO.closer, zBird), halfW = (screenRight() - screenLeft()) / (2 * s * z);
   return { zoom: z, cam: DEMO_ROOF.lo - (INTRO.roofAt - 0.5) * 2 * halfW - STOP_CX };   // on you, the sky and the bird: only the shelter's left end shows
 }
 // Where the ones who don't fit on the bench stand, in the order the spots fill
