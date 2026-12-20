@@ -61,6 +61,7 @@ It starts from 12-17, plus:
 
 - **WASD** walk like the arrow keys (ZQSD on a French keyboard: the keys are read by where they are).
 - **The mini bus.** The bus is cut down to three windows and two wheels, and the whole of it fits on the screen, so you can see everyone's heads at once.
+- **20 names, in English.** Your pass gives you one of 20 names: Snail, Egg, Yeast, Coconut, Cherry, Pig, Cat, Pigeon, Octopus, Clementine, Banana, Pomegranate, Cantaloupe, Crab, Tomato, Artichoke, Frog, Blueberry, Broccoli, Sheep. Each one will get its own little sign on the character (pig ears, cherry earrings…). Two riders never share a name, unless there are more than 20 people. The game is only in English now; the other languages stay in 12-03.
 - **Your bus pass.** There is no pass button any more: click the **"Waiting for the bus"** board (or press **P**). Its back says "The bus will come when it will come". Any key, or a click outside the pass, puts it away.
 - **The sky** is a light blue, #8FD8FF, and goes through the dreamcore filter like the drawings. Dev panel **7** tries other blues, **8** comes back to this one.
 - On your own computer (localhost), **N** skips the waiting.

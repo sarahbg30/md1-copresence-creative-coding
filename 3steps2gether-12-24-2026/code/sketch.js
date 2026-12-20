@@ -37,7 +37,7 @@ if (FONT !== "Gaegu FR") {
     document.head.appendChild(link);
   }
 }
-// The language: English, or ?lang=fr in the address (index.html sets window.LANG).
+// The language: always English (texts.js only has "en" now).
 const lang = () => window.LANG || "en";
 const texts = () => BusTexts[lang()] || BusTexts.en;   // every word, from texts.js
 
@@ -439,7 +439,7 @@ function write(line) {
   line.win = line.row != null ? windowOf(line.row) : me?.where === "bus" ? windowOf(me.row) : 1;
 }
 
-// The rules write each name in your language ("Lemon", "Citron"…) with an
+// The rules write each name ("Lemon", "Pig"…) with an
 // invisible mark (R.MARK) first, so only real names get coloured (not "Plum"
 // in "Plum Lane").
 const myName = r => R.nameIn(r.name, lang());
@@ -1037,8 +1037,7 @@ const MIN_LOADING = 2000;
 function start() {
   const left = MIN_LOADING - millis();
   if (left > 0) { setTimeout(start, left); return; }
-  // No language screen any more: the game is in English (?lang=fr in the
-  // address still picks another one).
+  // No language screen any more: the game is in English.
   window.LANG = window.LANG || "en";
   begin();
 }

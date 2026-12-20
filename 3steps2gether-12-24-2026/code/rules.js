@@ -41,7 +41,7 @@
   // The four circles on the route map: where you get on, then three stops to
   // where you get off. Legs are the times between them. These are the
   // defaults; a ride can be given its own (createRide's stops and legs).
-  const STOPS = TEXT.en.stops;      // "Plum Lane"…, in every language in texts.js
+  const STOPS = TEXT.en.stops;      // "the bus stop", from texts.js
   const LEGS = [45000, 110000, 105000];
   const FIRST_STOP_AT = 4000;
 
@@ -53,7 +53,7 @@
   const CHANGE_SEAT = 0.2;           // chance, each time a fake rider acts, of changing seats
   const DOOR = 0;
 
-  const NAMES = Object.keys(TEXT.en.names);   // "PIG", "PIGEON"…, in every language in texts.js
+  const NAMES = Object.keys(TEXT.en.names);   // the 20 names in texts.js: "SNAIL", "EGG"…
   // You are the only blue one on the bus; everyone else is orange (the two
   // colours that have a puppet; brown is gone).
   const YOUR_COLOUR = "blue";
