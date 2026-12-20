@@ -1,8 +1,8 @@
 # 3stops 2gether
 
-A bus ride shared with strangers.
+A shared bus ride.
 
-You wait at the bus stop with your bus pass. When the bus comes, you get on with the others. Nobody chats and nobody likes anything: you ride side by side, see what the others are doing, and tick off your checklist of three small things, something fun, something gross and something sweet. When what you do meets what someone else does, the small moment you shared is written on the bus's orange ribbon.
+You wait at the bus stop. When the bus comes, you get on with the others. Nobody chats and nobody likes anything: you ride side by side, see what the others are doing.
 
 ## Live sites
 
