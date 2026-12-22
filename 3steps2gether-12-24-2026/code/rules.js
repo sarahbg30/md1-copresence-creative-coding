@@ -62,8 +62,17 @@
   const pick = (ride, list) => list[Math.floor(ride.rng() * list.length)];
   const between = (ride, lo, hi) => lo + ride.rng() * (hi - lo);
 
+  // The names that already have their little sign drawn (sketch.js fills it
+  // from ACCESSORIES): they are given out first, so you see them more.
+  const WITH_SIGN = new Set();
+  // Among `free`, the ones with a sign if there are any left, else all of them.
+  const signsFirst = free => {
+    const signed = free.filter(n => WITH_SIGN.has(n));
+    return signed.length ? signed : free;
+  };
+
   function newRider(ride, fake) {
-    const free = NAMES.filter(n => !ride.usedNames.has(n));
+    const free = signsFirst(NAMES.filter(n => !ride.usedNames.has(n)));
     const name = free.length ? pick(ride, free) : `RIDER ${ride.riders.length + 1}`;
     ride.usedNames.add(name);
     const rider = {
@@ -361,7 +370,7 @@
   globalThis.BusRules = {
     // settings
     ROWS, SEATS, LANE, STEP, LEAVE_BEFORE, DOOR, MAX_BOARD, NEW_PER_STOP, SIT_AFTER, MIX_EVERY,
-    ACT_MIN, ACT_MAX, STOPS, LEGS, FIRST_STOP_AT, NAMES, COLOURS, YOUR_COLOUR, ORDER,
+    ACT_MIN, ACT_MAX, STOPS, LEGS, FIRST_STOP_AT, NAMES, WITH_SIGN, signsFirst, COLOURS, YOUR_COLOUR, ORDER,
     // words
     TEXT, MARK, nameIn, who, yourAction, actionLine, mixLine,
     // the ride

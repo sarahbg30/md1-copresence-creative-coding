@@ -170,6 +170,20 @@ function joinLoop() {
   t0 = performance.now() - (now - (routeStopAt(n) - R.FIRST_STOP_AT));
 }
 
+// Each name can have its own little sign, drawn on the head (drawAccessory):
+// resized-assets/accessories/<file>.png, drawn twice as big over a puppet
+// looking straight at you: `on` says which one (its picture in puppet/),
+// sitting (Sit_c) or standing (Stand_c). `mirror`: it is only one side, drawn
+// again on the other side of the head, flipped around that x (in pixels of
+// the puppet's picture): the snail's second antenna.
+const ACCESSORIES = {
+  EGG: { file: "egg", on: "Sit_c" },
+  CHERRY: { file: "cherry", on: "Stand_c" },
+  SNAIL: { file: "snail", on: "Sit_c", mirror: 80 },
+};
+// Those names are given out first (rules.js, signsFirst).
+for (const name in ACCESSORIES) R.WITH_SIGN.add(name);
+
 // Only real people ride: no fake riders. The others are added from live.js.
 // A new ride each time you play again (newRide), without reloading the page.
 let ride, me, boardedAt = -1;           // boardedAt: millis() when you got on
@@ -214,6 +228,8 @@ const TO_LOAD = [
   // what the body does on its own (BODY_MOVES), and sitting down
   ...["Blue", "Orange"].flatMap(c => Object.entries(BODY_FRAMES).flatMap(([m, n]) =>
     [...Array(n).keys()].map(i => ["P" + c + m + i, PUPPET + c + m + "_" + i + ".png?v=1"]))),
+  // the little sign of some names (ACCESSORIES), worn on the head
+  ...Object.entries(ACCESSORIES).map(([name, a]) => ["Acc" + name, "accessories/" + a.file + ".png?v=1"]),
 ];
 let loaded = 0, ready = false, failed = null;
 
@@ -1595,12 +1611,42 @@ function breath(now, seed) {
   const step = Math.floor(((now + seed * 37) % BREATH_MS) / BREATH_MS * BREATH_STEPS);
   return 1 + BREATH * (1 - Math.cos(step / BREATH_STEPS * 2 * Math.PI)) / 2;
 }
-function drawPuppet(ctx, now, c, pose, look, x, feet, tall, seed = 0) {
+function drawPuppet(ctx, now, c, pose, look, x, feet, tall, seed = 0, who = null) {
   const walking = /^[A-Z]/.test(look);   // a frame of the body (Walk3, Wave0…), already moving
   const mid = sprites["P" + c + pose + "c"], s = sprites["P" + c + (walking ? look : pose + look)] || mid;
   const k = tall / mid.h, ky = walking ? k : k * breath(now, seed), cx = mid.x + mid.w / 2, bottom = mid.y + mid.h;
   ctx.drawImage(DreamAssets.frame(s, now), x + (s.x - cx) * k, feet + (s.y - bottom) * ky, s.w * k, s.h * ky);
+  const acc = who && sprites["Acc" + who.name];
+  if (acc) {   // from here on, one unit is one pixel of the puppet's picture
+    ctx.save();
+    ctx.translate(x - cx * k, feet - bottom * ky);
+    ctx.scale(k, ky);
+    drawAccessory(ctx, now, acc, ACCESSORIES[who.name], pose, walking ? look.replace(/(\d+)$/, "_$1") : pose + "_" + look);
+    ctx.restore();
+  }
   return { x, y: feet + (PUPPET_HEAD[pose] - bottom) * ky };
+}
+// The accessory follows the head: the line from the tip of the hat to the
+// middle of the face (PUPPET_HEADS, measured on every picture) goes where it
+// is in this picture, so it turns with the head, and gets shorter when the
+// head tips up or down (seen from above or below); across that line it keeps
+// the size of the head (smaller in profile on the bus seats, "Side").
+function drawAccessory(ctx, now, acc, how, pose, frame) {
+  const heads = window.PUPPET_HEADS || {}, A = heads[how.on], B = heads[frame] || heads[pose + "_c"], P = heads[pose + "_c"];
+  if (!A || !B || !P) return;
+  const ax = A[2] - A[0], ay = A[3] - A[1], la = Math.hypot(ax, ay);
+  const bx = B[2] - B[0], by = B[3] - B[1], lb = Math.hypot(bx, by);
+  const ux = ax / la, uy = ay / la, across = P[4] / A[4] / lb;
+  // along the line: a → b; across it: the same size times `across`
+  const m11 = bx / la * ux + by * across * uy, m21 = by / la * ux - bx * across * uy;
+  const m12 = bx / la * uy - by * across * ux, m22 = by / la * uy + bx * across * ux;
+  ctx.transform(m11, m21, m12, m22, B[2] - (m11 * A[2] + m12 * A[3]), B[3] - (m21 * A[2] + m22 * A[3]));
+  const pic = DreamAssets.frame(acc, now);
+  ctx.drawImage(pic, acc.x / 2, acc.y / 2, acc.w / 2, acc.h / 2);   // drawn twice as big
+  if (how.mirror == null) return;
+  ctx.translate(2 * how.mirror, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(pic, acc.x / 2, acc.y / 2, acc.w / 2, acc.h / 2);
 }
 // In the bus: the puppet in place of a drawing `s` drawn at (dx, dy), as tall
 // as it and standing on the middle of its bottom.
@@ -1620,7 +1666,7 @@ function paintRider(ctx, s, now, dx, dy, r, pose, front = false, step = null) {
     ctx.save();
     ctx.translate(s.x + dx + s.w / 2, s.y + dy + s.h);
     if (step.left) ctx.scale(-1, 1);
-    const face = drawPuppet(ctx, now, c, "Stand", "Walk" + step.frame, 0, 0, s.h, seedOf(r));
+    const face = drawPuppet(ctx, now, c, "Stand", "Walk" + step.frame, 0, 0, s.h, seedOf(r), r);
     if (!cutHides(ctx, face)) noteFace(ctx, r, face, now);
     ctx.restore();
     return;
@@ -1635,7 +1681,7 @@ function paintRider(ctx, s, now, dx, dy, r, pose, front = false, step = null) {
     ctx.clip();
     feet += tall * FRONT_LEGS;
   }
-  const face = drawPuppet(ctx, now, c, pose, poseOf(r, now, pose), s.x + dx + s.w / 2, feet, tall, seedOf(r));
+  const face = drawPuppet(ctx, now, c, pose, poseOf(r, now, pose), s.x + dx + s.w / 2, feet, tall, seedOf(r), r);
   if (front) ctx.restore();
   if (cutHides(ctx, face)) return;   // the other piece of the short bus shows them
   noteFace(ctx, r, face, now);
@@ -1897,7 +1943,7 @@ function drawStop(now, t) {
       ctx.translate(at.x, at.feet);
       if (w && left) ctx.scale(-1, 1);
       const look = w ? "Walk" + (Math.floor(w / WALK_STEP) % 8) : (r === me && sitFrame(now)) || poseOf(r, now, "Stand");
-      const face = drawPuppet(ctx, now, c, "Stand", look, 0, 0, s.h * STAND_SCALE, seedOf(r));
+      const face = drawPuppet(ctx, now, c, "Stand", look, 0, 0, s.h * STAND_SCALE, seedOf(r), r);
       noteFace(ctx, r, face, now);
       if (r === me && !w) followMouse(ctx, face);
       ctx.restore();
@@ -1931,12 +1977,12 @@ function drawStop(now, t) {
     const c = puppetOf(r, "Sit");
     const sitting = r === me && sitFrame(now);
     if (c && sitting) {   // still sitting down: in front of the seat, like standing
-      drawPuppet(ctx, now, c, "Stand", sitting, myStop.x, myStop.feet, sprites[FILE[r.colour] + "Standing"].h * STAND_SCALE);
+      drawPuppet(ctx, now, c, "Stand", sitting, myStop.x, myStop.feet, sprites[FILE[r.colour] + "Standing"].h * STAND_SCALE, 0, r);
     } else if (c) {
       // You, sliding along the bench: a wiggle (the sway frames) as you go.
       const sliding = r === me && myStop.scooted > 0;
       const look = sliding ? "SitSway" + (Math.floor(myStop.scooted / 5) % BODY_FRAMES.SitSway) : poseOf(r, now, "Sit");
-      const face = drawPuppet(ctx, now, c, "Sit", look, BENCH[j] + s.w / 2 + scootOf(r), s.y + s.h, s.h, seedOf(r));
+      const face = drawPuppet(ctx, now, c, "Sit", look, BENCH[j] + s.w / 2 + scootOf(r), s.y + s.h, s.h, seedOf(r), r);
       noteFace(ctx, r, face, now);
       if (r === me) followMouse(ctx, face);
     } else paint(ctx, s, now, BENCH[j] - s.x);
@@ -2809,7 +2855,7 @@ function syncPeople() {
   const taken = new Set([...others.values()].filter(r => r.where !== "gone").map(r => r.name));
   const first = [...others.values()].some(r => r.where !== "gone" && r.name === me.name && (r.since ?? 0) < (me.since ?? Infinity));
   if (first) {
-    const free = R.NAMES.filter(n => !taken.has(n) && n !== me.name);
+    const free = R.signsFirst(R.NAMES.filter(n => !taken.has(n) && n !== me.name));
     if (free.length) me.name = free[Math.floor(Math.random() * free.length)];
     ride.usedNames.add(me.name);
     sendMe();
